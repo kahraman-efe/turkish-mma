@@ -15,15 +15,11 @@ export async function izinIste(): Promise<IzinSonucu> {
   const hareket = DeviceMotionEvent as unknown as IzinliOlay;
   const yon = (typeof DeviceOrientationEvent !== 'undefined' ? DeviceOrientationEvent : null) as unknown as IzinliOlay | null;
   if (typeof hareket.requestPermission === 'function') {
+    // iPhone: iki izin de dokunuşun içinde, arada beklemeden istenmeli (await sonrası istek reddedilebilir).
+    const hareketIzni = hareket.requestPermission();
+    const yonIzni = yon && typeof yon.requestPermission === 'function' ? yon.requestPermission() : Promise.resolve('granted' as const);
     try {
-      const sonuc = await hareket.requestPermission();
-      if (yon && typeof yon.requestPermission === 'function') {
-        try {
-          await yon.requestPermission();
-        } catch {
-          /* duruş izni şart değil */
-        }
-      }
+      const [sonuc] = await Promise.all([hareketIzni, yonIzni.catch(() => 'denied' as const)]);
       return sonuc === 'granted' ? 'verildi' : 'reddedildi';
     } catch {
       return 'reddedildi';

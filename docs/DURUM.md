@@ -11,6 +11,8 @@ Kullanıcı ilk gerçek denemede (antrenman) "zar zor 1 tane algıladı" dedi. M
 - Yapay yumruklara kolu geri çekme evresi eklendi (ilk sürümde yoktu; olsaydı testler bu hatayı yakalardı).
 - **Teşhis:** antrenman ve sensör lab'da canlı "neden saymadı" satırı (`src/hareket/durumYazisi.ts`): Hazır, vur! / Bir an sabit dur / Telefon gard açısından X° uzak / Sayılmadı: çok yavaş, çok kısa, çok uzun.
 - Gerçek telefonda tekrar denenmedi; kullanıcının antrenman kayıt dosyası bekleniyor.
+- Kullanıcının telefonu **iPhone**. iPhone için: hareket ve yön izinleri artık aynı dokunuşta, arada beklemeden isteniyor (önceden yön izni ilk iznin cevabından sonra isteniyordu; iOS bunu reddedebilir).
+- Şüphe (doğrulanmadı): iOS Safari'nin `rotationRate` alpha/beta/gamma eksenlerini spec'ten farklı eşlediğine dair raporlar var. Algılamayı etkilemez (büyüklük kullanılıyor) ama kroşe/aparkat ayrımını bozabilir. Kullanıcının kayıt dosyasında kroşe sırasında hangi eksenin döndüğüne bakılarak doğrulanacak.
 
 ## Şu anki aşama: Antrenman modu eklendi
 
