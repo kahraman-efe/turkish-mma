@@ -9,6 +9,8 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 
 const params = new URLSearchParams(location.search);
 const yerel = params.get('yerel') === '1';
+// Test için: ?yol=mqtt ya da ?yol=p2p sadece o yolu kullanır.
+const sadeceYol = params.get('yol') === 'mqtt' ? 'mqtt' : params.get('yol') === 'p2p' ? 'p2p' : undefined;
 let oda = params.get('oda') ?? '';
 
 // Telefon kimliği: sekmeye özel (sayfa yenilense de aynı köşeye döner).
@@ -87,7 +89,7 @@ function baglan() {
       mesaj: mesajAl,
       koptu: () => baglantiYaz(null),
     },
-    { yerel },
+    { yerel, sadece: sadeceYol },
   );
   baglantiYaz(null);
   // Ekrandan ping gelmezse "koptu" göster.

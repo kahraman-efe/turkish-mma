@@ -178,7 +178,7 @@ export function kumandaBaglan(
   kod: string,
   cid: string,
   olaylar: KumandaOlaylari,
-  secenek: { yerel?: boolean } = {},
+  secenek: { yerel?: boolean; sadece?: 'p2p' | 'mqtt' } = {},
 ): KumandaBaglantisi {
   let aktif: Yol | null = null;
   let kapandi = false;
@@ -257,7 +257,7 @@ export function kumandaBaglan(
       /* close ile ele alınır */
     });
   };
-  p2pDene();
+  if (secenek.sadece !== 'mqtt') p2pDene();
   kapaticilar.push(() => {
     window.clearTimeout(p2pZamanlayici);
     peer?.destroy();
@@ -301,7 +301,7 @@ export function kumandaBaglan(
     ist.on('close', sonraki);
     kapaticilar.push(() => ist.end(true));
   };
-  mqttDene();
+  if (secenek.sadece !== 'p2p') mqttDene();
 
   return {
     gonder(m) {

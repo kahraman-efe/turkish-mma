@@ -38,6 +38,10 @@ python3 araclar/uctan_uca.py http://localhost:8765 /tmp/goruntu/c
 `?yerel=1` ile ekran ve iki kumanda aynı tarayıcıda BroadcastChannel üzerinden konuşur (internet gerekmez). Betik iki telefonla katılır, maçı başlatır, cross + jab + gardlı rakibe kroşe attırır ve canları doğrular.
 Dikkat: arka plandaki sekmede tarayıcı animasyonu yavaşlatır; betik her basıştan sonra ekran sekmesini öne alır.
 
+## Bağlantı yolunu zorlamak
+
+Kumanda adresine `&yol=mqtt` eklenirse sadece MQTT aktarma, `&yol=p2p` eklenirse sadece doğrudan bağlantı kullanılır. Yedek yolu denemek için kullanılır.
+
 ## Gerçek cihaz testi (kullanıcı)
 
 Her aşama sonunda DURUM.md'de "nasıl denenir" listesi verilir. Telefon testleri yalnızca kullanıcı tarafından yapılabilir; sonuçlar KARARLAR.md ya da DURUM.md'ye yazılır.
