@@ -8,6 +8,7 @@ import { KayitTutucu } from '../sensor/kayit';
 import { kayitDosyasiVer } from '../sensor/indir';
 import { uzunluk } from '../sensor/vektor';
 import { YumrukTakip, type TakipOlayi } from '../hareket/yumrukTakip';
+import { durumYazisi } from '../hareket/durumYazisi';
 import { ALGILANAN_ADI, GOREV_ADI, GOREV_IPUCU, degerlendir, programOlustur, type Algilanan, type Deneme, type Gorev } from './program';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -62,6 +63,14 @@ okuyucu.dinle((o) => {
 });
 
 function kare() {
+  if (takip && (faz === 'gorev' || faz === 'hazirlik')) {
+    const d = durumYazisi(takip.dedektor);
+    for (const id of ['#algilamaDurumu', '#hazirlikDurumu']) {
+      const el = $(id);
+      el.textContent = d.metin;
+      el.className = 'algilama-durumu ' + d.tur;
+    }
+  }
   if (faz === 'gorev') {
     $('#hareketCubugu').style.width = `${Math.min(100, (hareket / 30) * 100)}%`;
     $('#egimYazi').textContent = `${Math.round(takip?.yanAci ?? 0)}°`;

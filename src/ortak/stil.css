@@ -1417,3 +1417,19 @@ body.antrenman {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.algilama-durumu {
+  min-height: 1.3em;
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.algilama-durumu.iyi {
+  color: #4ade80;
+}
+.algilama-durumu.uyari {
+  color: #fbbf24;
+}
+.algilama-durumu.hata {
+  color: #ff7a8a;
+}

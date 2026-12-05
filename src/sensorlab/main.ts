@@ -8,6 +8,7 @@ import { ETIKETLER, KayitTutucu, type Etiket } from '../sensor/kayit';
 import { uzunluk } from '../sensor/vektor';
 import { kayitDosyasiVer } from '../sensor/indir';
 import { YumrukTakip, HAREKET_ADI, type TakipOlayi } from '../hareket/yumrukTakip';
+import { durumYazisi } from '../hareket/durumYazisi';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
@@ -42,6 +43,12 @@ okuyucu.dinle((o: Ornek) => {
 
 function kare() {
   grafik.ciz(isaretler);
+  if (takip) {
+    const d = durumYazisi(takip.dedektor);
+    const el = $('#algilamaDurumu');
+    el.textContent = d.metin;
+    el.className = 'algilama-durumu ' + d.tur;
+  }
   $('#tepeIvme').textContent = tepeIvme.toFixed(1);
   $('#tepeDonus').textContent = String(Math.round(tepeDonus));
   if (hzOrnekleri.length > 1) $('#hz').textContent = `${hzOrnekleri.length - 1} Hz`;

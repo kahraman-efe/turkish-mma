@@ -252,3 +252,22 @@ describe('yana yatırarak kaçış', () => {
     expect(calistir(u, takip)).toHaveLength(0);
   });
 });
+
+describe('durum yazısı (neden saymadı?)', () => {
+  it('zayıf hareketi ve hazır durumunu anlatır', async () => {
+    const { durumYazisi } = await import('../src/hareket/durumYazisi');
+    const tut = TUTUSLAR[0]!;
+    const u = new Uretici(tut, AYAR, new Rastgele(3));
+    const d = new YumrukDedektoru({ yukari: tut.yukari, isaret: 1 });
+    u.sakin(400);
+    for (const o of u.ornekler) d.ekle(o);
+    expect(durumYazisi(d, u.t).metin).toBe('Hazır, vur!');
+    const bas = u.ornekler.length;
+    u.vurus('duz', 7, 250);
+    u.sakin(200);
+    for (const o of u.ornekler.slice(bas)) d.ekle(o);
+    const y = durumYazisi(d, u.t);
+    expect(y.tur).toBe('hata');
+    expect(y.metin).toMatch(/çok yavaştı/);
+  });
+});

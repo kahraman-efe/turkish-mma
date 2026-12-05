@@ -93,8 +93,41 @@ export class Uretici {
     while (this.t < bitis) this.ornek([0, 0, 0]);
   }
 
-  /** el: +1 sağ el (kroşe sola doğru yay çizer), -1 sol el. */
-  vurus(tur: Hareket, genlik: number, sure: number, el: 1 | -1 = 1) {
+  /**
+   * el: +1 sağ el (kroşe sola doğru yay çizer), -1 sol el.
+   * geriCek: gerçek yumrukta olduğu gibi kol, vuruştan sonra gard pozisyonuna geri çekilir
+   * (ters yönde ivme + ters dönüş, yaklaşık vuruş süresi kadar).
+   */
+  vurus(tur: Hareket, genlik: number, sure: number, el: 1 | -1 = 1, geriCek = true) {
+    this.vurusIleri(tur, genlik, sure, el);
+    if (geriCek) this.geriCek(tur, genlik * 0.75, sure * 1.1, el);
+  }
+
+  private geriCek(tur: Hareket, genlik: number, sure: number, el: 1 | -1) {
+    const bas = this.t;
+    while (this.t < bas + sure) {
+      const tau = (this.t - bas) / sure;
+      // Geri çekme: önce geriye ivmelenme, sonra gard pozisyonunda fren
+      const s = tau < 0.5 ? -Math.sin((Math.PI * tau) / 0.5) : 0.8 * Math.sin((Math.PI * (tau - 0.5)) / 0.5);
+      const egri = Math.sin(Math.PI * tau);
+      let yon: V3;
+      let donus: V3;
+      if (tur === 'duz') {
+        yon = [1, 0, 0];
+        donus = [-150 * egri, 0, 0];
+      } else if (tur === 'krose') {
+        yon = [0.5, el * 0.85, 0];
+        donus = [0, 0, el * 400 * egri]; // kroşe dönüşü geri açılır
+      } else {
+        yon = [0.4, 0, 0.9];
+        donus = [0, -300 * egri, 0];
+      }
+      const b = birim(yon);
+      this.ornek([b[0] * genlik * s, b[1] * genlik * s, b[2] * genlik * s], donus);
+    }
+  }
+
+  private vurusIleri(tur: Hareket, genlik: number, sure: number, el: 1 | -1) {
     const bas = this.t;
     while (this.t < bas + sure) {
       const tau = (this.t - bas) / sure;

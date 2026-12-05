@@ -32,17 +32,18 @@ export interface DedektorAyari {
 }
 
 export const VARSAYILAN_AYAR: DedektorAyari = {
-  sakin: 3,
-  basla: 5,
-  bitis: 3.5,
-  gucEsigi: 11,
-  tamGuc: 35,
-  sakinSure: 90,
-  maksAci: 55,
-  sakinDonus: 90,
-  minSure: 50,
-  maksSure: 500,
-  bekleme: 120,
+  sakin: 4,
+  basla: 6,
+  bitis: 4,
+  gucEsigi: 9,
+  tamGuc: 30,
+  sakinSure: 60,
+  maksAci: 65,
+  sakinDonus: 100,
+  minSure: 40,
+  // Gerçek yumruk (it + geri çek) 0.5–0.9 sn sürer. Bundan uzun kesintisiz hareket (sallama) yumruk sayılmaz.
+  maksSure: 1000,
+  bekleme: 60,
 };
 
 /** Bölütlenmiş bir vuruş (telefon eksenlerinde). */
@@ -63,6 +64,14 @@ export interface Vurus {
 
 export type DedektorDurumu = 'hazir-degil' | 'hazir' | 'vurus' | 'bekleme';
 
+/** Son reddedilen hareketin sebebi (ekranda "neden saymadı" göstermek için). */
+export interface Red {
+  sebep: 'zayif' | 'kisa' | 'uzun';
+  tepe: number;
+  sure: number;
+  t: number;
+}
+
 /** rotationRate (alpha: z, beta: x, gamma: y) → telefon x, y, z eksenlerinde dönüş hızı (°/s). */
 export const donusVektoru = (d: V3): V3 => [d[1], d[2], d[0]];
 
@@ -72,6 +81,10 @@ export class YumrukDedektoru {
   aci = 0;
   /** Son ölçülen doğrusal ivme büyüklüğü. */
   ivme = 0;
+  /** Son reddedilen hareket. */
+  sonRed: Red | null = null;
+  /** Son ölçülen dönüş hızı büyüklüğü (°/s). */
+  donusHizi = 0;
   private readonly dogrusal: DogrusalIvme;
   private readonly isaret: 1 | -1;
   private sakinBaslangic: number | null = null;
@@ -80,7 +93,8 @@ export class YumrukDedektoru {
   private sonT: number | null = null;
   private beklemeBitis = 0;
   private onceki: { t: number; a: V3; r: V3 }[] = [];
-  private vurus: { t0: number; tepe: number; tepeT: number; ivmeler: { t: number; a: V3 }[]; donus: V3; sonGuclu: number } | null = null;
+  private vurus: { t0: number; tepe: number; tepeT: number; ornekler: { t: number; a: V3; r: V3; dt: number }[]; sonGuclu: number } | null =
+    null;
 
   constructor(
     private readonly kal: Pick<Kalibrasyon, 'yukari' | 'isaret'>,
@@ -101,6 +115,7 @@ export class YumrukDedektoru {
     const m = uzunluk(a);
     this.ivme = m;
     const r = donusVektoru(o.donus);
+    this.donusHizi = uzunluk(r);
     const dt = this.sonT === null ? 16 : Math.min(60, Math.max(0, o.t - this.sonT));
     this.sonT = o.t;
 
@@ -141,8 +156,7 @@ export class YumrukDedektoru {
             t0: ilk ? ilk.t : o.t,
             tepe: m,
             tepeT: o.t,
-            ivmeler: ilk ? [{ t: ilk.t, a: ilk.a }, { t: o.t, a }] : [{ t: o.t, a }],
-            donus: olcekle(r, dt / 1000),
+            ornekler: ilk ? [{ t: ilk.t, a: ilk.a, r: ilk.r, dt }, { t: o.t, a, r, dt }] : [{ t: o.t, a, r, dt }],
             sonGuclu: o.t,
           };
           this.durum = 'vurus';
@@ -151,12 +165,11 @@ export class YumrukDedektoru {
 
       case 'vurus': {
         const v = this.vurus!;
-        v.donus = [v.donus[0] + (r[0] * dt) / 1000, v.donus[1] + (r[1] * dt) / 1000, v.donus[2] + (r[2] * dt) / 1000];
         if (m > v.tepe) {
           v.tepe = m;
           v.tepeT = o.t;
         }
-        v.ivmeler.push({ t: o.t, a });
+        v.ornekler.push({ t: o.t, a, r, dt });
         if (m >= this.ayar.bitis) v.sonGuclu = o.t;
         const sure = o.t - v.t0;
         const sondu = o.t - v.sonGuclu >= 40 && o.t > v.tepeT;
@@ -165,22 +178,49 @@ export class YumrukDedektoru {
         this.vurus = null;
         this.durum = 'bekleme';
         this.beklemeBitis = o.t + this.ayar.bekleme;
-        this.sakinBaslangic = m < this.ayar.sakin ? o.t : null;
-        const gecerli = v.tepe >= this.ayar.gucEsigi && sure >= this.ayar.minSure && sure <= this.ayar.maksSure;
-        if (!gecerli) return null;
+        // Sönme anı zaten sakinliğin başı: sakinlik takibi sıfırlanmaz, ardışık yumruklar kaçmasın.
+        const tepe = Math.round(v.tepe * 10) / 10;
+        if (v.tepe < this.ayar.gucEsigi) {
+          this.sonRed = { sebep: 'zayif', tepe, sure: Math.round(sure), t: o.t };
+          return null;
+        }
+        if (sure < this.ayar.minSure) {
+          this.sonRed = { sebep: 'kisa', tepe, sure: Math.round(sure), t: o.t };
+          return null;
+        }
+        if (sure > this.ayar.maksSure) {
+          this.sonRed = { sebep: 'uzun', tepe, sure: Math.round(sure), t: o.t };
+          return null;
+        }
         const guc = Math.max(0, Math.min(1, (v.tepe - this.ayar.gucEsigi) / (this.ayar.tamGuc - this.ayar.gucEsigi)));
-        // İtme yönü: zirveye kadar olan ivmelerin ortalaması (fren evresi karışmasın).
-        const itmeler = v.ivmeler.filter((x) => x.t <= v.tepeT);
-        const toplam = itmeler.reduce<V3>((s, x) => [s[0] + x.a[0], s[1] + x.a[1], s[2] + x.a[2]], [0, 0, 0]);
-        return {
-          t: v.t0,
-          sure: Math.round(sure),
-          tepe: Math.round(v.tepe * 10) / 10,
-          itme: olcekle(toplam, 1 / itmeler.length),
-          donus: v.donus,
-          guc: Math.round((0.3 + 0.7 * guc) * 100) / 100,
-        };
+        const { itme, donus } = itmeEvresi(v.ornekler, this.ayar.basla);
+        return { t: v.t0, sure: Math.round(sure), tepe, itme, donus, guc: Math.round((0.3 + 0.7 * guc) * 100) / 100 };
       }
     }
   }
+}
+
+/**
+ * Yumruğun ilk "itme" evresi: ivme ilk kez belirgin bir zirve yapıp %55'inin altına düşene kadar.
+ * Fren ve geri çekme evreleri ters yönde ivme ve dönüş ürettiği için yön ve dönüş sadece bu evreden hesaplanır.
+ */
+export function itmeEvresi(ornekler: { t: number; a: V3; r: V3; dt: number }[], esik: number): { itme: V3; donus: V3 } {
+  let enYuksek = 0;
+  let bitis = ornekler.length;
+  for (let i = 0; i < ornekler.length; i++) {
+    const m = uzunluk(ornekler[i]!.a);
+    enYuksek = Math.max(enYuksek, m);
+    if (enYuksek >= esik * 1.5 && m < enYuksek * 0.55) {
+      bitis = i;
+      break;
+    }
+  }
+  const evre = ornekler.slice(0, Math.max(1, bitis));
+  const itme = evre.reduce<V3>((s, x) => [s[0] + x.a[0], s[1] + x.a[1], s[2] + x.a[2]], [0, 0, 0]);
+  // Dönüş: itme evresi + hemen ardından gelen kısa süre (kroşenin yay çizmesi itme sonunda da sürer)
+  const sonT = (ornekler[Math.min(bitis, ornekler.length - 1)]?.t ?? 0) + 80;
+  const donus = ornekler
+    .filter((x) => x.t <= sonT)
+    .reduce<V3>((s, x) => [s[0] + (x.r[0] * x.dt) / 1000, s[1] + (x.r[1] * x.dt) / 1000, s[2] + (x.r[2] * x.dt) / 1000], [0, 0, 0]);
+  return { itme: olcekle(itme, 1 / evre.length), donus };
 }

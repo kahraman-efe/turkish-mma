@@ -125,17 +125,20 @@ sensör örneği → doğrusal ivme + dönüş (°/s) + gard açısı
 
 | Ayar | Değer | Anlamı |
 |---|---|---|
-| sakin | 3 m/s² | altı sakin sayılır |
-| sakinDonus | 90 °/s | sakinken telefon dönmemeli |
-| sakinSure | 90 ms | hazır olmak için sakinlik |
-| maksAci | 55° | gard açısından en fazla sapma |
-| basla / bitis | 5 / 3.5 m/s² | vuruş başlangıç / bitiş |
-| gucEsigi / tamGuc | 11 / 35 m/s² | en düşük zirve / güç 1.0 |
-| min/maksSure | 50 / 500 ms | vuruş süresi penceresi |
-| bekleme | 120 ms | vuruştan sonra |
+| sakin | 4 m/s² | altı sakin sayılır |
+| sakinDonus | 100 °/s | sakinken telefon dönmemeli |
+| sakinSure | 60 ms | hazır olmak için sakinlik |
+| maksAci | 65° | gard açısından en fazla sapma |
+| basla / bitis | 6 / 4 m/s² | vuruş başlangıç / bitiş |
+| gucEsigi / tamGuc | 9 / 30 m/s² | en düşük zirve / güç 1.0 |
+| min/maksSure | 40 / 1000 ms | vuruş süresi penceresi (it + geri çek dahil) |
+| bekleme | 60 ms | vuruştan sonra |
+
+Yön ve dönüş sadece ilk itme evresinden hesaplanır (`itmeEvresi`: ivme ilk belirgin zirvesinden sonra %55'in altına inene kadar; dönüş +80 ms). Fren ve geri çekme ters yönde olduğu için dahil edilmez.
+Reddedilen hareket `sonRed` (zayıf / kısa / uzun) olarak tutulur; `durumYazisi.ts` bunu oyuncuya anlatır.
 | MIN_GUVEN | 0.2 | altı "anlaşılamadı" |
 
-Değerler yapay hareketlere göre seçildi; gerçek kayıtlarla ayarlanacak (`tests/gercekKayit.test.ts`).
+Değerler yapay hareketlere göre seçildi, ilk gerçek denemeden sonra gevşetildi (2026-12-05); gerçek kayıtlarla ayarlanacak (`tests/gercekKayit.test.ts`).
 Kroşede yön (sağdan sola / soldan sağa) önemsenmez; hangi elin vurduğunu SOL butonu belirler.
 
 Kaçış algılama (`yumrukTakip.ts`): süzülmüş yerçekimi yönünün oyuncunun "yan" eksenine izdüşümünden yana yatma açısı; |açı| ≥ 28° en az 60 ms, dedektör vuruşta değil, ivme < 6 m/s², son yumruktan > 400 ms → kaçış (eksi açı = sol). Açı 12°'nin altına inmeden yenisi yok.

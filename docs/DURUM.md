@@ -2,6 +2,16 @@
 
 Son güncelleme: 2026-12-05
 
+## Son düzeltme (2026-12-05): gerçek telefonda yumruklar algılanmıyordu
+
+Kullanıcı ilk gerçek denemede (antrenman) "zar zor 1 tane algıladı" dedi. Muhtemel sebepler ve yapılanlar:
+- **Süre sınırı:** dedektör yumruğun 0.5 sn içinde sönmesini bekliyordu; gerçek yumruk (it + geri çek) 0.5–0.9 sn sürer ve reddediliyordu. → `maksSure` 1000 ms.
+- **Yön ve dönüş:** fren/geri çekme evresi ters yönde ivme ve dönüş üretip itme yönünü ve kroşe dönüşünü bozuyordu. → `itmeEvresi()`: yön ve dönüş sadece ilk itme evresinden (+80 ms) hesaplanır.
+- Eşikler gevşetildi: sakin 4 m/s², başla 6, bitiş 4, güç eşiği 9, tam güç 30, sakinlik 60 ms, gard açısı 65°, sakin dönüş 100 °/s, bekleme 60 ms (sönme anı sakinliğin başı sayılır).
+- Yapay yumruklara kolu geri çekme evresi eklendi (ilk sürümde yoktu; olsaydı testler bu hatayı yakalardı).
+- **Teşhis:** antrenman ve sensör lab'da canlı "neden saymadı" satırı (`src/hareket/durumYazisi.ts`): Hazır, vur! / Bir an sabit dur / Telefon gard açısından X° uzak / Sayılmadı: çok yavaş, çok kısa, çok uzun.
+- Gerçek telefonda tekrar denenmedi; kullanıcının antrenman kayıt dosyası bekleniyor.
+
 ## Şu anki aşama: Antrenman modu eklendi
 
 ### Bitenler
