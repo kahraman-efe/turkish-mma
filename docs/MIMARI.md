@@ -29,6 +29,7 @@ src/cizim/arena.ts      oktagon, kafes, ışıklar, seyirci
 src/cizim/dovuscu3d.ts  kodla üretilen çizgi film dövüşçü, IK kollar, yumruk yörüngeleri, tepkiler
 src/cizim/efektler.ts   darbe ışığı, ter damlaları, kamera sarsıntısı
 src/cizim/malzeme.ts    toon (çizgi film) malzemeleri
+src/ses/ses.ts          WebAudio ses motoru (darbe, blok, savurma, zil, seyirci, nakavt)
 src/ekran/main.ts       ekran: döngü, lobi/maç fazları, klavye, kamera, HUD, window.__mma test yardımcıları
 src/ekran/ag.ts         ekranın ağ tarafı: oda kodu, lobi, mesaj yönlendirme, ping, telefonlara durum
 src/ekran/lobiArayuzu.ts lobi paneli: QR, oda kodu, köşe kartları

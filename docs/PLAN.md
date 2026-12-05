@@ -9,8 +9,8 @@
 | 5 | Hareketlerin animasyona aktarılması | 1–2 gün | Büyük ölçüde hazır (her tür kendi animasyonuyla oynuyor, güç hasara yansıyor); gecikme düzeltmesi yok |
 | 6 | İki oyunculu sistem | 0.5–1 gün | Hazır (2. aşamada lobiyle geldi) |
 | 7 | Hasar, stamina, 3 raund, dinlenme, istatistik (+ kaçma, tam blok, kombolar) | 1–2 gün | Bitti (2026-12-05), değerler oynanışla ayarlanacak |
-| 8 | Görsel kalite ve sesler | 2–4 gün | Sırada |
-| 9 | Test ve yayın kontrolleri | 1 gün + sürekli | Yayın hattı kuruldu |
+| 8 | Görsel kalite ve sesler | 2–4 gün | Bitti (2026-12-05), sesler kullanıcı tarafından dinlenecek |
+| 9 | Test ve yayın kontrolleri | 1 gün + sürekli | Yayın hattı kuruldu; gerçek cihaz turu bekleniyor |
 
 ## İlk oynanabilir prototip
 

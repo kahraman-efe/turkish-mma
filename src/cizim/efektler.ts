@@ -31,6 +31,22 @@ interface Patlama {
   yas: number;
   omur: number;
   boyut: number;
+  /** Halka: küçükten büyüğe hızla açılır. */
+  halka?: boolean;
+}
+
+function halkaDokusu(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.strokeStyle = 'rgba(255,255,255,1)';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.arc(64, 64, 52, 0, Math.PI * 2);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 interface Damla {
@@ -43,6 +59,7 @@ export class Efektler {
   private patlamalar: Patlama[] = [];
   private damlalar: Damla[] = [];
   private doku = yildizDokusu();
+  private halka = halkaDokusu();
   private damlaGeo = new THREE.SphereGeometry(0.012, 6, 4);
   private damlaMalzeme = new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0.85 });
   sarsinti = 0;
@@ -62,6 +79,14 @@ export class Efektler {
     this.sahne.add(sprite);
     const boyut = bloklandi ? 0.3 : 0.35 + guc * 0.04;
     this.patlamalar.push({ sprite, yas: 0, omur: bloklandi ? 0.15 : 0.22, boyut });
+    if (!bloklandi && guc >= 8) {
+      const h = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.halka, color: 0xffe9b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      );
+      h.position.copy(konum);
+      this.sahne.add(h);
+      this.patlamalar.push({ sprite: h, yas: 0, omur: 0.2, boyut: 0.5 + guc * 0.04, halka: true });
+    }
     if (!bloklandi) {
       const adet = 6 + Math.round(guc);
       for (let i = 0; i < adet; i++) {
@@ -86,10 +111,10 @@ export class Efektler {
         p.sprite.material.dispose();
         return false;
       }
-      const s = p.boyut * (0.5 + u * 1.2);
+      const s = p.halka ? p.boyut * (0.15 + u * 1.6) : p.boyut * (0.5 + u * 1.2);
       p.sprite.scale.set(s, s, s);
-      p.sprite.material.opacity = 1 - u;
-      p.sprite.material.rotation = u * 0.6;
+      p.sprite.material.opacity = p.halka ? (1 - u) * 0.8 : 1 - u;
+      if (!p.halka) p.sprite.material.rotation = u * 0.6;
       return true;
     });
     this.damlalar = this.damlalar.filter((d) => {

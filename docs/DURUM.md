@@ -2,22 +2,24 @@
 
 Son güncelleme: 2026-12-05
 
-## Şu anki aşama: 7. aşama tamamlandı (stamina, raundlar, kaçma, tam blok, kombolar)
+## Şu anki aşama: 8. aşama tamamlandı (sesler ve görsel cilalama)
 
-### 7. aşamada bitenler
-- **Stamina** (`src/oyun/dovus.ts`): yumruk harcar (jab 6, cross 9, kroşe 11, aparkat 12), kaçış 8; boşta 12/sn yenilenir, gardda 1.5/sn düşer, gardlı blok yemek de düşürür. 30'un altında yumruk hasarı azalır (0'da yarı hasar). Rastgele sallama (spam) bu yüzden yorar.
-- **Raundlar:** 3 × 60 sn, aralarda 10 sn dinlenme (stamina dolar, can +8). Nakavt yoksa **hakem kararı**: daha çok hasar veren kazanır, fark < 0.5 ise berabere.
-- **Tam blok:** gard, yumruk inmeden en fazla 200 ms önce alındıysa hasar yok, saldırgan 450 ms sersemler. Yumruktan sonra kendiliğinden geri gelen gard tam blok sayılmaz.
-- **Kaçma:** `kac(kose, 'sol'|'sag')` 400 ms sürer, 50–330 ms arası gelen yumruk boşa gider; sonra 250 ms bekleme. Telefonda: gard pozisyonunda telefonu **28°'den fazla yana yatırmak** (60 ms tutma; yumruktan sonraki 400 ms ve hızlı hareket sırasında algılanmaz) ya da ◀ KAÇ / KAÇ ▶ butonları. Klavyede Z/X (Kırmızı), N/M (Mavi).
-- **Kombolar** (`src/oyun/kombolar.ts`): ardışık yumruklar arası en fazla 800 ms; 1-2 (%30), Çifte jab (%40), 1-2-3 (%50), Kroşe ikilisi (%35), Aparkat-kroşe (%40), Cross-kroşe (%30). Darbe yiyenin dizisi sıfırlanır.
-- **İstatistik:** atılan, isabet (%), verilen hasar, en güçlü vuruş, kombo, rakip gardına gelen, rakibin kaçtığı, tam blok, başarılı kaçış. Sonuç ekranında sebep (nakavt / hakem kararı / berabere).
-- Ekran: stamina çubukları, raund saati, dinlenme sayacı, "KOMBO / TAM BLOK / KAÇTI" bildirimleri, kaçış eğilmesi, kararda kaybeden başını eğer, kazanan kollarını kaldırır. CPU ara sıra kaçar.
-- Telefon: stamina çubuğu, raund saati, dinlenme ekranı, bildirimler (kombo, tam blok, kaçtın), sonuç (nakavtla / kararla / berabere), kaçış.
-- Testler: 84 birim testi (`tests/kurallar.test.ts` + kaçış algılama testleri), uçtan uca: telefonu yatırınca dövüşçü kaçıyor (`araclar/sensorle_yumruk.py`), görsel kontrol `araclar/gorsel_kurallar.py`.
+### 8. aşamada bitenler
+- `src/ses/ses.ts`: WebAudio ile kodla üretilen sesler (dosya yok): darbe (güce göre şaplak + güm), blok, savurma (kaçış / boşa giden yumruk), raund zili, sürekli seyirci uğultusu (heyecanla yükselir), tezahürat (kombo, tam blok, karar), nakavt. Ses ilk tıklama/tuşla başlar (tarayıcı kuralı); sağ alttaki SES düğmesi ya da `V` ile açılıp kapanır.
+- Kamera: geçişler yumuşak (hedefe süzülür); maç ve her raund başında 1.8 sn dönen açılış çekimi; ≥ 10 hasarlı darbede 0.65 sn yakın çekim (en fazla 2.5 sn'de bir); nakavt/karar sonrası kazanana yaklaşma.
+- Seyirci fotoğraf flaşları (heyecanla sıklaşır), ağır darbede genişleyen darbe halkası.
+- Yüz rengi: can azaldıkça ve darbe anında yüz kızarır (sadece kafa; gövde etkilenmez).
+- Otomatik kalite: maç başında kare hızı ölçülür; < 45 FPS ise önce çözünürlük 1×'e, yine düşükse gölgeler ve flaşlar kapanır (konsola `[kalite]` yazar).
+
+### Doğrulananlar
+- Ekran görüntüleri: yakın çekim ve yüz kızarması doğru; açılış çekiminde kamera konumu kare kare ölçüldü (yandan-yukarıdan başlayıp ~1.5 sn'de normale iniyor). Ses motoru tarayıcıda hatasız çalışıyor, V ile kapanıyor. Konsol temiz.
 
 ### Doğrulanmayanlar
-- Hepsi gerçek telefonda denenmedi. Özellikle yana yatırma açısı (28°) ile yumruk tanıma eşikleri gerçek kayıtlarla ayarlanacak.
-- Raund süresi, dinlenme, stamina ve kombo değerleri oynanışa göre değiştirilecek (kullanıcı: "sonra değiştiririz").
+- Seslerin kulağa nasıl geldiği (test ortamında dinlenemiyor) — kullanıcı dinleyip söyleyecek.
+- Gerçek bilgisayarda FPS ve otomatik kalitenin devreye girip girmediği.
+
+## 7. aşama özeti
+- Stamina, 3 × 60 sn raund + 10 sn dinlenme, hakem kararı, tam blok, kaçma (telefonu yana yatırma + butonlar), kombolar, ayrıntılı istatistik.
 
 ## 4. aşama özeti
 - Telefonu sallayarak yumruk: vuruş durum makinesi, 3 düz yumrukla ileri öğrenme, düz/kroşe/aparkat sınıflandırma, güce göre hasar, gerçek kayıt değerlendirme düzeneği. Gerçek kayıtlarla ayarlanmadı.
@@ -31,8 +33,8 @@ Son güncelleme: 2026-12-05
 
 ## Sıradaki
 - Gerçek telefon denemesi + kayıtlarla eşik ayarı (yumruk tanıma ve kaçış açısı).
-- 8. aşama: görsel kalite ve sesler (seyirci sesi, darbe sesleri, zil, ışık efektleri, kamera açıları).
 - Karakter seçimi (plan dokümanında vardı, henüz yok).
+- 9. aşama: son test ve yayın kontrolleri (gerçek cihaz turu, gecikme ölçümü).
 
 ## Bilinen eksikler / fikirler
 - Dövüşçüler sabit mesafede duruyor; hareket (ileri/geri) yok.

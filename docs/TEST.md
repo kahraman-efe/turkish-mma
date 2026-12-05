@@ -28,7 +28,7 @@ Ekranda `window.__mma` yardımcıları:
 - `__mma.gard(1, true)` Mavi gard alır
 - `__mma.cpu(false)` bilgisayar rakibini kapatır
 
-Not: yazılımsal WebGL (swiftshader) yavaştır; FPS ölçümü gerçek bilgisayarda yapılmalı.
+Not: yazılımsal WebGL (swiftshader) yavaştır; FPS ölçümü gerçek bilgisayarda yapılmalı. Zamana bağlı kamera hareketleri ekran görüntüsünde kaçabilir; `__mma.kamera()` ile kare kare konum ölçülebilir.
 
 ## Uçtan uca (ekran + iki telefon, yerel mod)
 
@@ -48,6 +48,7 @@ python3 araclar/sensor_lab.py http://localhost:8765 /tmp/goruntu/f        # lab:
 python3 araclar/kumanda_sensor.py http://localhost:8765 /tmp/goruntu/g    # kumanda: kalibrasyon → ekranda sensör durumu, hareket göstergesi
 python3 araclar/sensorle_yumruk.py http://localhost:8765 /tmp/goruntu/j   # 3 düz yumrukla öğrenme → maçta sensörle kroşe, SOL+aparkat ve sola yatırınca kaçış
 python3 araclar/gorsel_kurallar.py http://localhost:8765 /tmp/goruntu/m    # ekran görüntüleri: kaçış, kombo, dinlenme, karar sonucu
+python3 araclar/gorsel_cilalama.py http://localhost:8765 /tmp/goruntu/q   # açılış çekimi, yakın çekim + yüz kızarması, ses aç/kapat
 ```
 
 Not: `sensorle_yumruk.py` arka plan sekmesi yavaşlatmasını kapatan Chrome ayarlarıyla açılır; ekran yazılımsal grafikte yavaş olduğu için iki yumruk arasında `__mma.adim()` ile ilerletilir.

@@ -11,6 +11,7 @@ import { Dovuscu3D } from '../cizim/dovuscu3d';
 import { Efektler } from '../cizim/efektler';
 import { EkranAgi, type Faz } from './ag';
 import { lobiCiz } from './lobiArayuzu';
+import { SesMotoru } from '../ses/ses';
 
 // --- Sahne ---
 const tuval = document.querySelector<HTMLCanvasElement>('#sahne')!;
@@ -59,6 +60,19 @@ let heyecan = 0;
 let nakavtGercekZaman: number | null = null;
 let duraklatildi = false; // sadece test/hata ayıklama için
 
+// --- Ses ---
+const ses = new SesMotoru();
+const sesDugmesi = document.querySelector<HTMLButtonElement>('#sesDugmesi')!;
+function sesDegistir() {
+  ses.baslat();
+  ses.sesAyarla(!ses.acik);
+  sesDugmesi.textContent = ses.acik ? 'SES: AÇIK' : 'SES: KAPALI';
+}
+sesDugmesi.addEventListener('click', sesDegistir);
+// Tarayıcı sesi ilk etkileşimde başlatır.
+window.addEventListener('pointerdown', () => ses.baslat());
+window.addEventListener('keydown', () => ses.baslat());
+
 // --- Ağ ve lobi ---
 let arayuzHazir = false; // ağ olayları arayüz kurulmadan gelebilir
 const ag = new EkranAgi({
@@ -95,6 +109,10 @@ function yeniMac() {
   ag.fazAyarla('mac');
   lobiPaneli.classList.add('gizli');
   mesajGoster('DÖVÜŞ!', 1100);
+  acilisBaslangic = performance.now();
+  yakinCekim = null;
+  ses.baslat();
+  ses.zil(1);
   hudGuncelle();
   ag.durumGonder(dovus);
 }
@@ -127,6 +145,7 @@ window.setInterval(() => {
 
 function olayIsle(o: Olay) {
   ag.dovusOlayi(o);
+  sesCal(o);
   switch (o.tip) {
     case 'kacti':
       bildirimGoster(o.kacan, 'KAÇTI!');
@@ -144,6 +163,7 @@ function olayIsle(o: Olay) {
       break;
     case 'raundBasladi':
       mesajGoster(`${o.raund}. RAUND`, 1400);
+      acilisBaslangic = performance.now();
       break;
     case 'raundBitti':
       if (o.raund < dovus.ayar.raundSayisi) mesajGoster('RAUND BİTTİ', 1600);
@@ -163,6 +183,7 @@ function olayIsle(o: Olay) {
     const konum = saldiran.eldivenKonumu(el).lerp(savunan.kafaKonumu(), 0.35);
     efektler.darbe(konum, YUMRUKLAR[o.tur].hasar, o.tip === 'blok');
     heyecan = Math.min(1, heyecan + (o.tip === 'isabet' ? 0.25 : 0.05));
+    if (o.tip === 'isabet' && o.hasar >= 10) yakinCekimIste(o.saldiran === 0 ? 1 : 0);
     if (o.tip === 'isabet' && YUMRUKLAR[o.tur].hasar >= 10) {
       zamanOlcegi = 0.35;
       yavasCekimBitis = performance.now() + 160;
@@ -176,6 +197,40 @@ function olayIsle(o: Olay) {
     mesajGoster('NAKAVT!', 2200);
   }
   hudGuncelle();
+}
+
+function sesCal(o: Olay) {
+  switch (o.tip) {
+    case 'isabet':
+      ses.darbe(o.hasar, false);
+      break;
+    case 'blok':
+      ses.darbe(o.hasar, true);
+      break;
+    case 'tamBlok':
+      ses.darbe(6, true);
+      ses.tezahurat(0.8, 0.4);
+      break;
+    case 'kacti':
+    case 'kacis':
+      ses.savurma();
+      break;
+    case 'kombo':
+      ses.tezahurat(1, 0.6);
+      break;
+    case 'raundBasladi':
+      ses.zil(1);
+      break;
+    case 'raundBitti':
+      ses.zil(2);
+      break;
+    case 'nakavt':
+      ses.nakavt();
+      break;
+    case 'macBitti':
+      if (o.sonuc.sebep !== 'nakavt') ses.tezahurat(2.5, 0.8);
+      break;
+  }
 }
 
 // --- Klavye ---
@@ -210,6 +265,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Escape' && faz !== 'lobi') {
     lobiyeDon();
+    return;
+  }
+  if (e.code === 'KeyV') {
+    sesDegistir();
     return;
   }
   if (e.code === 'KeyC') {
@@ -347,26 +406,87 @@ function hudGuncelle() {
 }
 
 // --- Kamera ---
+// Normalde yavaşça salınan geniş açı; raund başında dönen açılış çekimi; ağır darbede kısa yakın çekim; nakavtta kazanana yaklaşma.
 const bakis = new THREE.Vector3(0, 1.15, 0);
+const kameraTaban = new THREE.Vector3(0, 1.65, 3.9);
+let yakinCekim: { bitis: number; savunan: Kose } | null = null;
+let sonYakinCekim = 0;
+let acilisBaslangic: number | null = null;
+const ACILIS_SURESI = 1800;
+
+function yakinCekimIste(savunan: Kose) {
+  const simdi = performance.now();
+  if (simdi - sonYakinCekim < 2500 || nakavtGercekZaman !== null) return;
+  sonYakinCekim = simdi;
+  yakinCekim = { bitis: simdi + 650, savunan };
+}
+
 function kameraGuncelle(zamanSn: number) {
+  const simdi = performance.now();
   let yaricap = 3.9;
   let aci = Math.sin(zamanSn * 0.12) * 0.35;
   let yukseklik = 1.65;
+  const bakisHedef = new THREE.Vector3(0, 1.15, 0);
+  let yumusaklik = 0.08;
   if (nakavtGercekZaman !== null) {
-    const t = (performance.now() - nakavtGercekZaman) / 1000;
+    const t = (simdi - nakavtGercekZaman) / 1000;
     const z = Math.min(1, t / 1.8);
     yaricap = 3.9 - 1.2 * z;
     yukseklik = 1.65 - 0.3 * z;
     aci += t * 0.25;
     const kazanan = dovus.kazanan === 0 ? -0.5 : dovus.kazanan === 1 ? 0.5 : 0;
-    bakis.lerp(new THREE.Vector3(kazanan * z, 1.15, 0), 0.03);
-  } else {
-    bakis.lerp(new THREE.Vector3(0, 1.15, 0), 0.05);
+    bakisHedef.set(kazanan * z, 1.15, 0);
+    yumusaklik = 0.05;
+  } else if (acilisBaslangic !== null && simdi - acilisBaslangic < ACILIS_SURESI) {
+    const p = (simdi - acilisBaslangic) / ACILIS_SURESI;
+    const e = 1 - (1 - p) ** 3;
+    aci += (1 - e) * 2.4;
+    yaricap = 5.2 - 1.3 * e;
+    yukseklik = 2.8 - 1.15 * e;
+    yumusaklik = 1;
+  } else if (yakinCekim && simdi < yakinCekim.bitis) {
+    const x = yakinCekim.savunan === 0 ? -0.5 : 0.5;
+    yaricap = 2.3;
+    aci += x > 0 ? 0.55 : -0.55;
+    yukseklik = 1.5;
+    bakisHedef.set(x * 0.7, 1.45, 0);
+    yumusaklik = 0.25;
   }
-  kamera.position.set(Math.sin(aci) * yaricap, yukseklik, Math.cos(aci) * yaricap);
-  const s = efektler.sarsinti;
-  if (s > 0) kamera.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.05 * s, (Math.random() - 0.5) * 0.05 * s, 0));
+  const hedef = new THREE.Vector3(bakisHedef.x + Math.sin(aci) * yaricap, yukseklik, Math.cos(aci) * yaricap);
+  kameraTaban.lerp(hedef, yumusaklik);
+  bakis.lerp(bakisHedef, yumusaklik);
+  kamera.position.copy(kameraTaban);
+  const sarsinti = efektler.sarsinti;
+  if (sarsinti > 0) kamera.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.05 * sarsinti, (Math.random() - 0.5) * 0.05 * sarsinti, 0));
   kamera.lookAt(bakis);
+}
+
+// --- Otomatik kalite ---
+// Maçın ilk saniyelerinde kare hızı ölçülür; düşükse önce çözünürlük, sonra gölgeler ve flaşlar kapatılır.
+let kalite: 'yuksek' | 'orta' | 'dusuk' = 'yuksek';
+let kareSureleri: number[] = [];
+function kaliteOlc(dtGercek: number) {
+  if (faz === 'lobi' || kalite === 'dusuk') return;
+  kareSureleri.push(dtGercek);
+  if (kareSureleri.length < 150) return;
+  const ort = kareSureleri.slice(20).reduce((a, b) => a + b, 0) / (kareSureleri.length - 20);
+  kareSureleri = [];
+  const fps = 1 / ort;
+  if (fps >= 45) return;
+  if (kalite === 'yuksek') {
+    kalite = 'orta';
+    cizici.setPixelRatio(1);
+    boyutla();
+  } else {
+    kalite = 'dusuk';
+    cizici.shadowMap.enabled = false;
+    arena.flaslar.visible = false;
+    sahne.traverse((n) => {
+      const m = (n as THREE.Mesh).material as THREE.Material | undefined;
+      if (m) m.needsUpdate = true;
+    });
+  }
+  console.info(`[kalite] ${Math.round(fps)} FPS ölçüldü → ${kalite}`);
 }
 
 // --- Ana döngü ---
@@ -376,6 +496,7 @@ function kare(simdi: number) {
   const dtGercek = Math.min(0.1, (simdi - onceki) / 1000);
   onceki = simdi;
   if (zamanOlcegi < 1 && simdi > yavasCekimBitis) zamanOlcegi = Math.min(1, zamanOlcegi + dtGercek * 3);
+  kaliteOlc(dtGercek);
   const dtSim = duraklatildi ? 0 : dtGercek * 1000 * zamanOlcegi;
   cpu?.ilerle(dtSim);
   dovus.ilerle(dtSim);
@@ -383,6 +504,7 @@ function kare(simdi: number) {
   for (const d of dovusculer3d) d.guncelle(dovus, zamanSn);
   heyecan = Math.max(dovus.bitti ? 0.6 : 0, heyecan - dtGercek * 0.35);
   arena.guncelle(zamanSn, heyecan);
+  ses.kalabalik(faz === 'lobi' ? 0.1 : heyecan);
   efektler.guncelle(dtGercek * zamanOlcegi);
   kameraGuncelle(zamanSn);
   canliHud();
@@ -407,6 +529,8 @@ declare global {
       duraklat: (d: boolean) => void;
       adim: (ms: number) => void;
       basla: () => void;
+      kalite: () => string;
+      kamera: () => number[];
       faz: () => Faz;
       ag: EkranAgi;
     };
@@ -428,6 +552,8 @@ window.__mma = {
     hudGuncelle();
   },
   basla: () => yeniMac(),
+  kalite: () => kalite,
+  kamera: () => kamera.position.toArray(),
   faz: () => faz,
   ag,
 };

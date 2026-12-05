@@ -9,6 +9,8 @@ const KAFES_YUKSEKLIK = 1.75;
 export interface Arena {
   grup: THREE.Group;
   guncelle(zamanSn: number, heyecan: number): void;
+  /** Seyirci fotoğraf flaşları (düşük kalitede kapatılır). */
+  flaslar: THREE.Points;
 }
 
 function zeminDokusu(): THREE.CanvasTexture {
@@ -245,6 +247,25 @@ export function arenaOlustur(sahne: THREE.Scene): Arena {
     grup.add(ust);
   }
 
+  // Seyirciden fotoğraf flaşları: rastgele noktalar kısa süre parlar.
+  const flasSayisi = 70;
+  const flasKonum = new Float32Array(flasSayisi * 3);
+  const flasRenk = new Float32Array(flasSayisi * 3);
+  const flasOmur = new Float32Array(flasSayisi);
+  for (let i = 0; i < flasSayisi; i++) {
+    const k = konumlar[Math.floor(Math.random() * konumlar.length)]!;
+    flasKonum.set([k.x * 0.98, k.y + 1.0, k.z * 0.98], i * 3);
+  }
+  const flasGeo = new THREE.BufferGeometry();
+  flasGeo.setAttribute('position', new THREE.BufferAttribute(flasKonum, 3));
+  flasGeo.setAttribute('color', new THREE.BufferAttribute(flasRenk, 3));
+  const flaslar = new THREE.Points(
+    flasGeo,
+    new THREE.PointsMaterial({ size: 0.55, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  grup.add(flaslar);
+  let sonFlasZamani = 0;
+
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const p = new THREE.Vector3();
@@ -263,8 +284,22 @@ export function arenaOlustur(sahne: THREE.Scene): Arena {
     }
     govdeler.instanceMatrix.needsUpdate = true;
     kafalar.instanceMatrix.needsUpdate = true;
+
+    // Flaşlar: heyecan arttıkça sıklaşır
+    const dt = Math.min(0.1, Math.max(0, zamanSn - sonFlasZamani));
+    sonFlasZamani = zamanSn;
+    const olasilik = dt * (0.3 + heyecan * 6);
+    for (let i = 0; i < flasSayisi; i++) {
+      flasOmur[i] = Math.max(0, flasOmur[i]! - dt);
+      if (flasOmur[i] === 0 && Math.random() < olasilik / flasSayisi * 6) flasOmur[i] = 0.07;
+      const p = flasOmur[i]! > 0 ? 1 : 0;
+      flasRenk[i * 3] = p;
+      flasRenk[i * 3 + 1] = p;
+      flasRenk[i * 3 + 2] = p * 0.95;
+    }
+    flasGeo.attributes.color!.needsUpdate = true;
   }
   guncelle(0, 0);
 
-  return { grup, guncelle };
+  return { grup, guncelle, flaslar };
 }

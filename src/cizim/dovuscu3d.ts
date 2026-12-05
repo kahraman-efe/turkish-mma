@@ -149,10 +149,15 @@ export class Dovuscu3D {
   private readonly solHedef = v(0, 0, 0);
   private readonly sagHedef = v(0, 0, 0);
   private nakavtBaslangic: number | null = null;
+  private readonly yuzMalzeme: THREE.MeshToonMaterial;
+  private readonly tenRengi: THREE.Color;
+  private static readonly MORARTI = new THREE.Color(0xd2524a);
 
   constructor(readonly kose: Kose) {
     const g = GORUNUMLER[kose];
     const ten = toonMalzeme(g.ten);
+    this.tenRengi = new THREE.Color(g.ten);
+    this.yuzMalzeme = ten.clone(); // yüz darbe aldıkça kızarır (gövdeyi etkilemez)
     const renk = toonMalzeme(g.renk);
     const beyaz = toonMalzeme(0xf2f2f2);
     const koyu = toonMalzeme(0x1a1a1a);
@@ -198,7 +203,7 @@ export class Dovuscu3D {
 
     // Kafa: büyükçe, çizgi film oranları
     this.kafa.position.y = 0.64;
-    const kafaTop = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 18), ten);
+    const kafaTop = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 18), this.yuzMalzeme);
     kafaTop.scale.set(1, 1.1, 1.02);
     kafaTop.castShadow = true;
     const sacMesh = new THREE.Mesh(new THREE.SphereGeometry(0.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), sac);
@@ -217,7 +222,7 @@ export class Dovuscu3D {
     };
     goz(0.055);
     goz(-0.055);
-    const burun = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), ten);
+    const burun = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), this.yuzMalzeme);
     burun.position.set(0, -0.01, 0.158);
     const disLik = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.02), renk);
     disLik.position.set(0, -0.075, 0.138);
@@ -319,6 +324,14 @@ export class Dovuscu3D {
         }
       }
     }
+
+    // Yüz rengi: can azaldıkça kızarır, darbe anında kısa süre daha da kızarır.
+    let kizarma = (1 - d.can / 100) * 0.45;
+    if (d.sonDarbe && !d.sonDarbe.bloklandi) {
+      const gecen = dovus.zaman - d.sonDarbe.zaman;
+      if (gecen >= 0 && gecen < 250) kizarma += 0.35 * (1 - gecen / 250);
+    }
+    this.yuzMalzeme.color.copy(this.tenRengi).lerp(Dovuscu3D.MORARTI, Math.min(0.85, kizarma));
 
     // Kaçış: gövde yana kayar ve eğilir (yön dövüşçünün kendi solu/sağı)
     let yanKayma = 0;
