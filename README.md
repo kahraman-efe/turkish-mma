@@ -4,7 +4,13 @@ Telefonunu dövüş kumandasına çeviren, tarayıcıda çalışan 3D MMA oyunu.
 
 **Oyna:** https://kahraman-efe.github.io/turkish-mma/
 
-> Durum: 1. aşama. 3D oktagon ve dövüşçüler hazır, şimdilik klavyeyle oynanıyor. Telefon kumandası sıradaki aşamada.
+> Durum: 2. aşama. Telefonlar QR ile bağlanıp butonlarla dövüşebiliyor. Telefonu sallayarak yumruk atma sıradaki aşamalarda.
+
+## Nasıl oynanır
+
+1. Bilgisayarda [ekranı aç](https://kahraman-efe.github.io/turkish-mma/ekran.html).
+2. Telefonla ekrandaki QR kodu okut, ismini yaz, Katıl'a bas.
+3. İkinci oyuncu da katılsın (ya da Mavi köşeyi bilgisayar oynasın) ve Maçı başlat.
 
 ## Klavye test modu
 

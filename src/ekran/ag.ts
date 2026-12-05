@@ -1,0 +1,172 @@
+// Ekranın ağ tarafı: oda kodu, telefonları lobiye alma, mesajları dövüşe yönlendirme, ping.
+import { ekranBaslat, type EkranBaglantisi, type Yol } from '../ag/tasima';
+import { Lobi, odaKoduGecerliMi, odaKoduUret, type Uye } from '../ag/lobi';
+import { isimTemizle, telefonMesajiMi, type EkrandanMesaj } from '../ag/mesajlar';
+import type { Dovus, Kose, Olay } from '../oyun/dovus';
+import { hareketiYumrugaCevir } from '../oyun/kontrol';
+import type { YumrukTuru } from '../oyun/yumruklar';
+
+export type Faz = 'lobi' | 'mac' | 'sonuc';
+export type YolDurumu = Partial<Record<Yol, 'bekliyor' | 'hazir' | 'hata'>>;
+
+export interface AgOlaylari {
+  lobiDegisti(): void;
+  yumruk(kose: Kose, tur: YumrukTuru): void;
+  gard(kose: Kose, acik: boolean): void;
+}
+
+const ZAMAN_ASIMI = 5000; // bu kadar ses gelmeyen telefon "koptu" sayılır
+const LOBIDEN_SIL = 20000; // lobide bu kadar kopuk kalan telefon silinir
+const ODA_ANAHTARI = 'tmma.oda';
+
+export class EkranAgi {
+  readonly lobi = new Lobi();
+  readonly yerel: boolean;
+  kod: string;
+  yollar: YolDurumu = {};
+  private baglanti: EkranBaglantisi | null = null;
+  private faz: Faz = 'lobi';
+
+  constructor(private readonly olaylar: AgOlaylari) {
+    const params = new URLSearchParams(location.search);
+    this.yerel = params.get('yerel') === '1';
+    let kayitli: string | null = null;
+    try {
+      kayitli = sessionStorage.getItem(ODA_ANAHTARI);
+    } catch {
+      /* gizli mod */
+    }
+    const istenen = params.get('oda');
+    this.kod = istenen && odaKoduGecerliMi(istenen) ? istenen : kayitli && odaKoduGecerliMi(kayitli) ? kayitli : odaKoduUret();
+    this.baslat();
+  }
+
+  private baslat() {
+    try {
+      sessionStorage.setItem(ODA_ANAHTARI, this.kod);
+    } catch {
+      /* gizli mod */
+    }
+    this.baglanti?.kapat();
+    this.yollar = {};
+    this.baglanti = ekranBaslat(
+      this.kod,
+      {
+        mesaj: (cid, m, yol) => this.mesajAl(cid, m, yol),
+        durum: (y) => {
+          this.yollar = y;
+          this.olaylar.lobiDegisti();
+        },
+        kodAlinmis: () => {
+          this.kod = odaKoduUret();
+          this.baslat();
+          this.olaylar.lobiDegisti();
+        },
+      },
+      { yerel: this.yerel },
+    );
+  }
+
+  kumandaAdresi(): string {
+    const u = new URL('kumanda.html', location.href);
+    u.search = '';
+    u.searchParams.set('oda', this.kod);
+    if (this.yerel) u.searchParams.set('yerel', '1');
+    return u.toString();
+  }
+
+  private gonder(u: Uye, m: EkrandanMesaj) {
+    if (u.bagli) this.baglanti?.gonder(u.cid, m);
+  }
+
+  private herkese(m: EkrandanMesaj) {
+    for (const u of this.lobi.uyeler.values()) this.gonder(u, m);
+  }
+
+  private mesajAl(cid: string, m: unknown, yol: Yol) {
+    if (!telefonMesajiMi(m)) return;
+    const simdi = performance.now();
+    let u = this.lobi.uyeler.get(cid);
+    if (m.t === 'merhaba') {
+      const varsayilan = 'Oyuncu';
+      u = this.lobi.katil(cid, isimTemizle(m.ad, varsayilan), yol, simdi);
+      this.gonder(u, { t: 'hosgeldin', kose: u.kose, ad: u.ad, oda: this.kod });
+      this.gonder(u, { t: 'faz', faz: this.faz });
+      this.olaylar.lobiDegisti();
+      return;
+    }
+    if (!u) return; // merhaba demeden mesaj gönderen telefon
+    const kopuktu = !u.bagli;
+    u.sonSes = simdi;
+    u.bagli = true;
+    u.yol = yol;
+    if (kopuktu) this.olaylar.lobiDegisti();
+    switch (m.t) {
+      case 'pong': {
+        const rtt = simdi - m.z;
+        if (rtt >= 0 && rtt < 10000) u.rtt = u.rtt === null ? rtt : u.rtt * 0.7 + rtt * 0.3;
+        break;
+      }
+      case 'yumruk':
+        if (this.faz === 'mac' && u.kose !== null) this.olaylar.yumruk(u.kose, hareketiYumrugaCevir(m.hareket, m.sol));
+        break;
+      case 'gard':
+        if (this.faz === 'mac' && u.kose !== null) this.olaylar.gard(u.kose, m.acik);
+        break;
+    }
+  }
+
+  /** Her saniye: ping gönder, sessiz kalan telefonları kopuk say. */
+  saniyelik() {
+    const simdi = performance.now();
+    let degisti = false;
+    for (const u of [...this.lobi.uyeler.values()]) {
+      const sessiz = simdi - u.sonSes;
+      if (u.bagli && sessiz > ZAMAN_ASIMI) {
+        this.lobi.koptu(u.cid);
+        degisti = true;
+      }
+      if (!u.bagli && this.faz === 'lobi' && sessiz > LOBIDEN_SIL) {
+        this.lobi.cikar(u.cid);
+        degisti = true;
+      }
+      this.gonder(u, { t: 'ping', z: simdi, gecikme: Math.round(u.rtt ?? -1) });
+    }
+    if (degisti) this.olaylar.lobiDegisti();
+  }
+
+  fazAyarla(faz: Faz) {
+    this.faz = faz;
+    if (faz === 'lobi') this.lobi.koparilanlariTemizle();
+    this.herkese({ t: 'faz', faz });
+    this.olaylar.lobiDegisti();
+  }
+
+  /** Maç sırasında telefonlara can bilgisi. */
+  durumGonder(dovus: Dovus) {
+    for (const u of this.lobi.uyeler.values()) {
+      if (u.kose === null) continue;
+      const ben = dovus.dovusculer[u.kose];
+      const rakip = dovus.dovusculer[u.kose === 0 ? 1 : 0];
+      this.gonder(u, { t: 'durum', can: Math.ceil(ben.can), rakipCan: Math.ceil(rakip.can), rakipAd: rakip.ad });
+    }
+  }
+
+  /** Dövüş olaylarını telefonlara iletir (titreşim, sonuç). */
+  dovusOlayi(o: Olay) {
+    if (o.tip === 'isabet' || o.tip === 'blok') {
+      const savunan: Kose = o.saldiran === 0 ? 1 : 0;
+      const bloklandi = o.tip === 'blok';
+      const s = this.lobi.koseSahibi(savunan);
+      const a = this.lobi.koseSahibi(o.saldiran);
+      if (s) this.gonder(s, { t: 'darbe', aldin: true, bloklandi });
+      if (a) this.gonder(a, { t: 'darbe', aldin: false, bloklandi });
+    }
+    if (o.tip === 'nakavt') {
+      for (const k of [0, 1] as const) {
+        const u = this.lobi.koseSahibi(k);
+        if (u) this.gonder(u, { t: 'sonuc', kazandin: o.kazanan === k });
+      }
+    }
+  }
+}

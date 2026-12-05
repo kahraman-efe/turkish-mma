@@ -11,7 +11,7 @@
 
     <header class="hud">
       <div class="oyuncu kose0">
-        <div class="isim">KIRMIZI</div>
+        <div class="isim" id="isim0">KIRMIZI</div>
         <div class="cubuk"><div class="dolu" id="can0"></div></div>
         <div class="sayi" id="canYazi0">100</div>
       </div>
@@ -19,9 +19,41 @@
       <div class="oyuncu kose1">
         <div class="sayi" id="canYazi1">100</div>
         <div class="cubuk"><div class="dolu" id="can1"></div></div>
-        <div class="isim">MAVİ</div>
+        <div class="isim" id="isim1">MAVİ</div>
       </div>
     </header>
+
+    <section id="lobi" class="lobi">
+      <div class="lobi-ic">
+        <h1>TÜRKİYE <span>MMA</span></h1>
+        <div class="lobi-govde">
+          <div class="katil">
+            <div id="qr" class="qr"></div>
+            <div class="oda">ODA KODU <b id="odaKodu">----</b></div>
+            <a id="kumandaLinki" class="kumanda-linki" target="_blank" rel="noopener"></a>
+          </div>
+          <div class="koseler">
+            <div id="slot0" class="slot kose0">
+              <div class="kose-adi">KIRMIZI KÖŞE</div>
+              <div class="ad">Bekleniyor…</div>
+              <div class="bilgi">Telefonla QR kodu okut</div>
+            </div>
+            <div id="slot1" class="slot kose1">
+              <div class="kose-adi">MAVİ KÖŞE</div>
+              <div class="ad">Bekleniyor…</div>
+              <div class="bilgi">Telefonla QR kodu okut</div>
+            </div>
+            <div id="izleyici" class="izleyici"></div>
+            <div class="dugmeler">
+              <button id="macBaslat" class="buton kirmizi" disabled>Maçı başlat</button>
+              <button id="klavyeyleOyna" class="buton ikincil">Telefonsuz dene (klavye)</button>
+            </div>
+          </div>
+        </div>
+        <p class="ipucu">Telefonlar ve bu bilgisayar aynı Wi-Fi'da olursa gecikme en düşük olur. Bileğine askı tak, rakibinle arana mesafe koy.</p>
+        <p id="yolDurumu" class="yol-durumu"></p>
+      </div>
+    </section>
 
     <div id="mesaj" class="mesaj gizli">DÖVÜŞ!</div>
     <div id="sonuc" class="sonuc gizli"></div>
@@ -30,7 +62,6 @@
       <div><b class="kose0">Kırmızı</b> <kbd>Q</kbd> jab <kbd>W</kbd> cross <kbd>E</kbd>/<kbd>R</kbd> kroşe <kbd>D</kbd>/<kbd>F</kbd> aparkat <kbd>A</kbd> gard</div>
       <div><b class="kose1">Mavi</b> <kbd>U</kbd> jab <kbd>I</kbd> cross <kbd>O</kbd>/<kbd>P</kbd> kroşe <kbd>J</kbd>/<kbd>K</kbd> aparkat <kbd>L</kbd> gard</div>
       <div id="cpuDurum"></div>
-      <div class="not">Test modu: telefon bağlantısı 2. aşamada geliyor.</div>
     </footer>
 
     <script type="module" src="/src/ekran/main.ts"></script>

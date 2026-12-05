@@ -1,5 +1,5 @@
-// Bilgisayar ekranı: 3D sahne, dövüş döngüsü, klavye ile test modu.
-// 2. aşamada telefon bağlantısı buraya eklenecek; şimdilik iki oyuncu klavyeden ya da CPU'ya karşı oynar.
+// Bilgisayar ekranı: 3D sahne, lobi (oda kodu + QR), dövüş döngüsü.
+// Telefonlar src/ekran/ag.ts üzerinden bağlanır; telefonu olmayan köşe klavyeyle ya da CPU ile oynar.
 
 import '../ortak/stil.css';
 import * as THREE from 'three';
@@ -9,6 +9,8 @@ import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
 import { arenaOlustur } from '../cizim/arena';
 import { Dovuscu3D } from '../cizim/dovuscu3d';
 import { Efektler } from '../cizim/efektler';
+import { EkranAgi, type Faz } from './ag';
+import { lobiCiz } from './lobiArayuzu';
 
 // --- Sahne ---
 const tuval = document.querySelector<HTMLCanvasElement>('#sahne')!;
@@ -47,8 +49,9 @@ boyutla();
 
 // --- Dövüş durumu ---
 let dovus = new Dovus(['Kırmızı', 'Mavi']);
-let cpu: Cpu | null = new Cpu(dovus, 1);
-let cpuAcik = true;
+let cpu: Cpu | null = null;
+let cpuAcik = true; // Mavi köşede telefon yoksa bilgisayar oynar
+let faz: Faz = 'lobi';
 let olayAboneligi: () => void = () => {};
 let zamanOlcegi = 1;
 let yavasCekimBitis = 0;
@@ -56,19 +59,73 @@ let heyecan = 0;
 let nakavtGercekZaman: number | null = null;
 let duraklatildi = false; // sadece test/hata ayıklama için
 
+// --- Ağ ve lobi ---
+let arayuzHazir = false; // ağ olayları arayüz kurulmadan gelebilir
+const ag = new EkranAgi({
+  lobiDegisti: () => {
+    if (!arayuzHazir) return;
+    if (faz === 'lobi') lobiCiz(ag, cpuAcik);
+    hudGuncelle();
+  },
+  yumruk: (kose, tur) => dovus.yumrukAt(kose, tur),
+  gard: (kose, acik) => dovus.gardAyarla(kose, acik),
+});
+const lobiPaneli = document.querySelector<HTMLElement>('#lobi')!;
+
+function telefonuVar(kose: Kose): boolean {
+  return !!ag.lobi.koseSahibi(kose);
+}
+
+function cpuKur() {
+  cpu = cpuAcik && !telefonuVar(1) ? new Cpu(dovus, 1) : null;
+}
+
 function yeniMac() {
   olayAboneligi();
-  dovus = new Dovus(['Kırmızı', 'Mavi']);
-  cpu = cpuAcik ? new Cpu(dovus, 1) : null;
+  const ad0 = ag.lobi.koseSahibi(0)?.ad ?? 'Kırmızı';
+  const ad1 = ag.lobi.koseSahibi(1)?.ad ?? (cpuAcik ? 'Bilgisayar' : 'Mavi');
+  dovus = new Dovus([ad0, ad1]);
+  cpuKur();
   olayAboneligi = dovus.dinle(olayIsle);
   for (const d of dovusculer3d) d.sifirla();
   nakavtGercekZaman = null;
   zamanOlcegi = 1;
+  faz = 'mac';
+  ag.fazAyarla('mac');
+  lobiPaneli.classList.add('gizli');
   mesajGoster('DÖVÜŞ!', 1100);
+  hudGuncelle();
+  ag.durumGonder(dovus);
+}
+
+function lobiyeDon() {
+  olayAboneligi();
+  dovus = new Dovus(['Kırmızı', 'Mavi']);
+  cpu = null;
+  olayAboneligi = dovus.dinle(olayIsle);
+  for (const d of dovusculer3d) d.sifirla();
+  nakavtGercekZaman = null;
+  zamanOlcegi = 1;
+  faz = 'lobi';
+  ag.fazAyarla('lobi');
+  lobiPaneli.classList.remove('gizli');
+  lobiCiz(ag, cpuAcik);
   hudGuncelle();
 }
 
+document.querySelector('#macBaslat')!.addEventListener('click', () => yeniMac());
+document.querySelector('#klavyeyleOyna')!.addEventListener('click', () => yeniMac());
+window.setInterval(() => {
+  ag.saniyelik();
+  if (faz === 'lobi') lobiCiz(ag, cpuAcik);
+  else hudGuncelle();
+}, 1000);
+window.setInterval(() => {
+  if (faz !== 'lobi') ag.durumGonder(dovus);
+}, 200);
+
 function olayIsle(o: Olay) {
+  ag.dovusOlayi(o);
   if (o.tip === 'isabet' || o.tip === 'blok') {
     const saldiran = dovusculer3d[o.saldiran];
     const savunan = dovusculer3d[o.saldiran === 0 ? 1 : 0];
@@ -87,10 +144,11 @@ function olayIsle(o: Olay) {
     heyecan = 1;
     nakavtGercekZaman = performance.now();
     mesajGoster('NAKAVT!', 2200);
+    faz = 'sonuc';
+    ag.fazAyarla('sonuc');
   }
   hudGuncelle();
 }
-olayAboneligi = dovus.dinle(olayIsle);
 
 // --- Klavye ---
 const TUSLAR: Record<string, { kose: Kose; tur: YumrukTuru | 'gard' }> = {
@@ -112,20 +170,28 @@ const TUSLAR: Record<string, { kose: Kose; tur: YumrukTuru | 'gard' }> = {
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'Enter' && dovus.bitti) {
+  if (e.code === 'Enter' && (faz === 'sonuc' || faz === 'lobi')) {
     yeniMac();
+    return;
+  }
+  if (e.code === 'Escape' && faz !== 'lobi') {
+    lobiyeDon();
     return;
   }
   if (e.code === 'KeyC') {
     cpuAcik = !cpuAcik;
-    cpu = cpuAcik ? new Cpu(dovus, 1) : null;
-    if (!cpuAcik) dovus.gardAyarla(1, false);
+    if (faz === 'lobi') lobiCiz(ag, cpuAcik);
+    else {
+      cpuKur();
+      if (!cpu) dovus.gardAyarla(1, false);
+    }
     hudGuncelle();
     return;
   }
+  if (faz !== 'mac') return;
   const t = TUSLAR[e.code];
   if (!t) return;
-  if (t.kose === 1 && cpuAcik) return; // Mavi'yi CPU yönetiyor
+  if (t.kose === 1 && cpu) return; // Mavi'yi CPU yönetiyor
   if (t.tur === 'gard') dovus.gardAyarla(t.kose, true);
   else dovus.yumrukAt(t.kose, t.tur);
 });
@@ -139,6 +205,7 @@ const canCubuklari = [document.querySelector<HTMLElement>('#can0')!, document.qu
 const canYazilari = [document.querySelector<HTMLElement>('#canYazi0')!, document.querySelector<HTMLElement>('#canYazi1')!];
 const mesajKutusu = document.querySelector<HTMLElement>('#mesaj')!;
 const cpuEtiketi = document.querySelector<HTMLElement>('#cpuDurum')!;
+const isimler = [document.querySelector<HTMLElement>('#isim0')!, document.querySelector<HTMLElement>('#isim1')!];
 const sonucKutusu = document.querySelector<HTMLElement>('#sonuc')!;
 let mesajZamanlayici = 0;
 
@@ -157,18 +224,25 @@ function hudGuncelle() {
     canCubuklari[i]!.style.width = `${(d.can / MAKS_CAN) * 100}%`;
     canYazilari[i]!.textContent = String(Math.ceil(d.can));
   });
-  cpuEtiketi.textContent = cpuAcik ? 'Mavi: bilgisayar (C ile kapat)' : 'Mavi: oyuncu 2 (C ile CPU aç)';
+  isimler.forEach((el, i) => (el.textContent = dovus.dovusculer[i as Kose].ad.toLocaleUpperCase('tr')));
+  const kontrol = (k: Kose) => {
+    const u = ag.lobi.koseSahibi(k);
+    if (u) return u.bagli ? `telefon (${u.ad})` : 'telefon (bağlantı koptu)';
+    if (k === 1 && cpuAcik) return 'bilgisayar';
+    return 'klavye';
+  };
+  cpuEtiketi.textContent = `Kırmızı: ${kontrol(0)} · Mavi: ${kontrol(1)} · C: bilgisayar rakibi ${cpuAcik ? 'açık' : 'kapalı'} · Esc: lobi`;
   if (dovus.bitti && dovus.kazanan !== null) {
     const k = dovus.dovusculer[dovus.kazanan];
     sonucKutusu.innerHTML = `
-      <h2 class="kose${k.kose}">${k.ad.toUpperCase()} KAZANDI</h2>
+      <h2 class="kose${k.kose}">${k.ad.toLocaleUpperCase('tr')} KAZANDI</h2>
       <table>
         <tr><th></th><th>${dovus.dovusculer[0].ad}</th><th>${dovus.dovusculer[1].ad}</th></tr>
         <tr><td>Atılan yumruk</td><td>${dovus.dovusculer[0].istatistik.atilan}</td><td>${dovus.dovusculer[1].istatistik.atilan}</td></tr>
         <tr><td>İsabet</td><td>${dovus.dovusculer[0].istatistik.isabet}</td><td>${dovus.dovusculer[1].istatistik.isabet}</td></tr>
         <tr><td>Gardda kalan</td><td>${dovus.dovusculer[0].istatistik.bloklanan}</td><td>${dovus.dovusculer[1].istatistik.bloklanan}</td></tr>
       </table>
-      <p>Yeni maç için <kbd>Enter</kbd></p>`;
+      <p>Rövanş için <kbd>Enter</kbd> · Lobiye dönmek için <kbd>Esc</kbd></p>`;
     window.setTimeout(() => {
       if (dovus.bitti) sonucKutusu.classList.remove('gizli');
     }, 2200);
@@ -220,8 +294,10 @@ function kare(simdi: number) {
   requestAnimationFrame(kare);
 }
 
+olayAboneligi = dovus.dinle(olayIsle);
+arayuzHazir = true;
+lobiCiz(ag, cpuAcik);
 hudGuncelle();
-mesajGoster('DÖVÜŞ!', 1100);
 requestAnimationFrame(kare);
 
 // Testler ve hata ayıklama için
@@ -234,6 +310,9 @@ declare global {
       cpu: (acik: boolean) => void;
       duraklat: (d: boolean) => void;
       adim: (ms: number) => void;
+      basla: () => void;
+      faz: () => Faz;
+      ag: EkranAgi;
     };
   }
 }
@@ -249,7 +328,10 @@ window.__mma = {
   },
   cpu: (acik) => {
     cpuAcik = acik;
-    cpu = acik ? new Cpu(dovus, 1) : null;
+    if (faz !== 'lobi') cpuKur();
     hudGuncelle();
   },
+  basla: () => yeniMac(),
+  faz: () => faz,
+  ag,
 };

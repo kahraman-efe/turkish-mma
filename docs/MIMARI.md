@@ -28,14 +28,20 @@ src/cizim/arena.ts      oktagon, kafes, ışıklar, seyirci
 src/cizim/dovuscu3d.ts  kodla üretilen çizgi film dövüşçü, IK kollar, yumruk yörüngeleri, tepkiler
 src/cizim/efektler.ts   darbe ışığı, ter damlaları, kamera sarsıntısı
 src/cizim/malzeme.ts    toon (çizgi film) malzemeleri
-src/ekran/main.ts       ekran: döngü, klavye test modu, kamera, HUD, window.__mma test yardımcıları
-src/kumanda/main.ts     telefon kumandası (2. aşama)
+src/ekran/main.ts       ekran: döngü, lobi/maç fazları, klavye, kamera, HUD, window.__mma test yardımcıları
+src/ekran/ag.ts         ekranın ağ tarafı: oda kodu, lobi, mesaj yönlendirme, ping, telefonlara durum
+src/ekran/lobiArayuzu.ts lobi paneli: QR, oda kodu, köşe kartları
+src/ag/tasima.ts        bağlantı: PeerJS + MQTT + yerel (BroadcastChannel) test modu
+src/ag/lobi.ts          köşe atama, yeniden bağlanma, oda kodu (saf mantık)
+src/ag/mesajlar.ts      mesaj tipleri ve doğrulama
+src/oyun/kontrol.ts     hareket + SOL → yumruk türü
+src/kumanda/main.ts     telefon kumandası: katılma, butonlar, durum, titreşim
 src/ortak/stil.css      tüm sayfaların stilleri
 tests/                  vitest testleri
 .github/workflows/      test → derleme → GitHub Pages
 ```
 
-Planlanan klasörler: `src/ag/` (bağlantı, 2. aşama), `src/sensor/` (3. aşama), `src/hareket/` (4. aşama).
+Planlanan klasörler: `src/sensor/` (3. aşama), `src/hareket/` (4. aşama).
 
 ## Dövüş mantığı (src/oyun/dovus.ts)
 
@@ -55,8 +61,25 @@ Planlanan klasörler: `src/ag/` (bağlantı, 2. aşama), `src/sensor/` (3. aşam
 - Yumruk pozu: başlangıç (gard) → [kontrol noktası, kroşe ve aparkatta yay] → bitiş noktası; gövde dönüşü, öne eğilme, dizden çökme.
 - Darbe tepkisi `sonDarbe` alanından okunur: düz yumruk kafayı geri, kroşe yana, aparkat yukarı savurur.
 
-## Ağ (2. aşamada yazılacak)
+## Ağ (src/ag/)
 
-- PeerJS kimliği / MQTT konusu: `turkishmma-v1-<oda kodu>`.
-- Mesajlar: telefon → ekran `hello`, `punch`, `guard`, `dodge`, `pong`; ekran → telefon `welcome`, `state`, `hit`, `ping`.
-- Gecikme: ekran her saniye ping ölçer; yakın zamanlı yumruklarda gecikme düzeltilmiş atış anı esas alınır.
+- Ekran PeerJS kimliği: `turkishmma-v1-<oda>`. MQTT konuları: `turkishmma/v1/<oda>/e` (ekrana), `turkishmma/v1/<oda>/t/<cid>` (telefona).
+- Ekran üç MQTT sunucusunun hepsine bağlanır; telefon sırayla dener ve ilk bağlananı kullanır. Ekran cevabı, telefonun mesajının geldiği yoldan yollar (P2P açıksa P2P).
+- Her mesaj `{ c: cid, m: mesaj }` zarfında. `cid` telefon sekmesine özel (sessionStorage); yenilenen sayfa aynı köşeye döner.
+- Mesajlar (`src/ag/mesajlar.ts`):
+
+| Yön | Mesaj | İçerik |
+|---|---|---|
+| Telefon → Ekran | `merhaba` | cid, ad (her yeni yol açıldığında tekrar gönderilir) |
+| Telefon → Ekran | `yumruk` | hareket (duz/krose/aparkat), sol |
+| Telefon → Ekran | `gard` | acik |
+| Telefon → Ekran | `pong` | z (ping'in zamanı) |
+| Ekran → Telefon | `hosgeldin` | kose (0/1/null), ad, oda |
+| Ekran → Telefon | `faz` | lobi / mac / sonuc |
+| Ekran → Telefon | `ping` | z, gecikme (ekranın ölçtüğü ms) |
+| Ekran → Telefon | `durum` | can, rakipCan, rakipAd (200 ms'de bir) |
+| Ekran → Telefon | `darbe` | aldin, bloklandi |
+| Ekran → Telefon | `sonuc` | kazandin |
+
+- Zaman aşımı: 5 sn ses yoksa "koptu"; lobide 20 sn sonra silinir.
+- Henüz yok: yumruk mesajına atış anı (`yas`) eklenip gecikme düzeltmesi yapılması.

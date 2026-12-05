@@ -7,6 +7,7 @@ npm test          # vitest: tests/*.test.ts
 npm run build     # tip kontrolü (tsc) + derleme
 ```
 
+`tests/ag.test.ts`: lobi köşe atama ve yeniden bağlanma, oda kodu, mesaj doğrulama, hareket → yumruk.
 `tests/dovus.test.ts`: yumruk zamanlaması, her yumruğun menzili, tek isabet kuralı, gard, sersemleme, kontra, nakavt, istatistik, CPU.
 
 ## Ekran görüntüsüyle kontrol
@@ -27,6 +28,15 @@ Ekranda `window.__mma` yardımcıları:
 - `__mma.cpu(false)` bilgisayar rakibini kapatır
 
 Not: yazılımsal WebGL (swiftshader) yavaştır; FPS ölçümü gerçek bilgisayarda yapılmalı.
+
+## Uçtan uca (ekran + iki telefon, yerel mod)
+
+```bash
+python3 araclar/uctan_uca.py http://localhost:8765 /tmp/goruntu/c
+```
+
+`?yerel=1` ile ekran ve iki kumanda aynı tarayıcıda BroadcastChannel üzerinden konuşur (internet gerekmez). Betik iki telefonla katılır, maçı başlatır, cross + jab + gardlı rakibe kroşe attırır ve canları doğrular.
+Dikkat: arka plandaki sekmede tarayıcı animasyonu yavaşlatır; betik her basıştan sonra ekran sekmesini öne alır.
 
 ## Gerçek cihaz testi (kullanıcı)
 

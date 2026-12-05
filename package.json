@@ -15,6 +15,9 @@
   },
   "homepage": "https://github.com/kahraman-efe/turkish-mma#readme",
   "dependencies": {
+    "mqtt": "^5.17.0",
+    "peerjs": "^1.5.5",
+    "qrcode-generator": "^2.0.4",
     "three": "^0.187.0"
   },
   "devDependencies": {

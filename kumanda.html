@@ -3,15 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="data:," />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Türkiye MMA – Kumanda</title>
   </head>
   <body class="kumanda">
-    <main>
-      <h1>KUMANDA</h1>
-      <p>Telefon kumandası 2. aşamada geliyor: QR ile katılma, sensör izni, kalibrasyon ve gard butonu.</p>
-      <a class="buton kirmizi" href="./index.html">Ana sayfa</a>
-    </main>
+    <!-- 1) Katılma: sadece burada yazı alanı var; katıldıktan sonra DOM'dan silinir (iPhone'da sallayınca "Geri Al" çıkmasın) -->
+    <section id="katilEkrani" class="k-ekran">
+      <h1>TÜRKİYE <span>MMA</span></h1>
+      <form id="katilFormu" autocomplete="off">
+        <label>İsmin<input id="isimAlani" maxlength="14" placeholder="ör. Efe" /></label>
+        <label id="odaEtiketi">Oda kodu<input id="odaAlani" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 haneli kod" /></label>
+        <button class="buton kirmizi" type="submit">Katıl</button>
+      </form>
+      <p class="uyari">Telefonu bileğine askıyla bağla, rakibinle arana mesafe koy.</p>
+    </section>
+
+    <!-- 2) Bağlanıyor / lobide bekleme -->
+    <section id="bekleEkrani" class="k-ekran gizli">
+      <div class="kose-rozet" id="koseRozeti">BAĞLANIYOR…</div>
+      <h2 id="bekleBaslik">Ekrana bağlanılıyor…</h2>
+      <p id="bekleYazi">Oda <b id="odaGoster"></b></p>
+      <p class="baglanti" id="baglanti1"></p>
+    </section>
+
+    <!-- 3) Maç kumandası -->
+    <section id="macEkrani" class="k-mac gizli">
+      <header class="k-ust">
+        <div class="k-satir">
+          <span class="k-ben" id="benAd">BEN</span>
+          <span class="baglanti" id="baglanti2"></span>
+        </div>
+        <div class="k-can"><div class="dolu" id="benCan"></div></div>
+        <div class="k-satir rakip">
+          <span id="rakipAd">RAKİP</span>
+          <span id="rakipCanYazi">100</span>
+        </div>
+        <div class="k-can rakip"><div class="dolu" id="rakipCan"></div></div>
+      </header>
+
+      <div class="k-yumruklar">
+        <button class="k-dugme" data-hareket="duz">DÜZ<small>jab / cross</small></button>
+        <button class="k-dugme" data-hareket="krose">KROŞE<small>hook</small></button>
+        <button class="k-dugme" data-hareket="aparkat">APARKAT<small>uppercut</small></button>
+      </div>
+      <div class="k-alt">
+        <button class="k-dugme k-sol" id="solDugmesi">SOL<small>basılı tut: sol el</small></button>
+        <button class="k-dugme k-gard" id="gardDugmesi">GARD<small>basılı tut</small></button>
+      </div>
+      <p class="k-not">Test butonları. Telefonu sallayarak yumruk atma 3. aşamada geliyor.</p>
+    </section>
+
+    <div id="kSonuc" class="k-sonuc gizli"></div>
+    <div id="kFlas" class="k-flas"></div>
+
     <script type="module" src="/src/kumanda/main.ts"></script>
   </body>
 </html>

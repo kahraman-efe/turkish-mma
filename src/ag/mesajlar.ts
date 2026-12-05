@@ -1,0 +1,47 @@
+// Telefon ile ekran arasındaki mesajlar. Hepsi küçük JSON nesneleri.
+import type { Kose } from '../oyun/dovus';
+import type { Hareket } from '../oyun/kontrol';
+
+/** Telefonun gördüğü yumruk hareketi (Hareket). Hangi elin vurduğu SOL butonundan gelir. */
+export type { Hareket };
+
+export type TelefondanMesaj =
+  | { t: 'merhaba'; cid: string; ad: string }
+  | { t: 'yumruk'; hareket: Hareket; sol: boolean; guc?: number }
+  | { t: 'gard'; acik: boolean }
+  | { t: 'pong'; z: number };
+
+export type EkrandanMesaj =
+  | { t: 'hosgeldin'; kose: Kose | null; ad: string; oda: string }
+  | { t: 'ping'; z: number; gecikme: number }
+  | { t: 'faz'; faz: 'lobi' | 'mac' | 'sonuc' }
+  | { t: 'durum'; can: number; rakipCan: number; rakipAd: string }
+  | { t: 'darbe'; aldin: boolean; bloklandi: boolean }
+  | { t: 'sonuc'; kazandin: boolean };
+
+export function telefonMesajiMi(x: unknown): x is TelefondanMesaj {
+  if (!x || typeof x !== 'object') return false;
+  const m = x as Record<string, unknown>;
+  switch (m.t) {
+    case 'merhaba':
+      return typeof m.cid === 'string' && m.cid.length > 0 && m.cid.length <= 64 && typeof m.ad === 'string';
+    case 'yumruk':
+      return (m.hareket === 'duz' || m.hareket === 'krose' || m.hareket === 'aparkat') && typeof m.sol === 'boolean';
+    case 'gard':
+      return typeof m.acik === 'boolean';
+    case 'pong':
+      return typeof m.z === 'number';
+    default:
+      return false;
+  }
+}
+
+export function ekranMesajiMi(x: unknown): x is EkrandanMesaj {
+  return !!x && typeof x === 'object' && typeof (x as { t?: unknown }).t === 'string';
+}
+
+/** İsmi temizler: boşlukları kırpar, en fazla 14 karakter, boşsa varsayılan. */
+export function isimTemizle(ad: string, varsayilan: string): string {
+  const temiz = ad.replace(/[<>&"']/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+  return temiz || varsayilan;
+}

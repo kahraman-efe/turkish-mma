@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { Lobi, odaKoduGecerliMi, odaKoduUret } from '../src/ag/lobi';
+import { isimTemizle, telefonMesajiMi } from '../src/ag/mesajlar';
+import { hareketiYumrugaCevir } from '../src/oyun/kontrol';
+
+describe('lobi', () => {
+  it('ilk iki telefon köşelere, üçüncüsü izleyiciye atanır', () => {
+    const l = new Lobi();
+    expect(l.katil('a', 'Ali', 'p2p', 0).kose).toBe(0);
+    expect(l.katil('b', 'Can', 'mqtt', 0).kose).toBe(1);
+    expect(l.katil('c', 'Efe', 'p2p', 0).kose).toBeNull();
+  });
+
+  it('yeniden bağlanan telefon köşesini korur', () => {
+    const l = new Lobi();
+    l.katil('a', 'Ali', 'p2p', 0);
+    l.katil('b', 'Can', 'p2p', 0);
+    l.koptu('a');
+    expect(l.koseSahibi(0)?.bagli).toBe(false);
+    const u = l.katil('a', 'Ali', 'mqtt', 10);
+    expect(u.kose).toBe(0);
+    expect(u.bagli).toBe(true);
+    expect(u.yol).toBe('mqtt');
+  });
+
+  it('kopanlar temizlenince köşe boşalır ve yeni gelene verilir', () => {
+    const l = new Lobi();
+    l.katil('a', 'Ali', 'p2p', 0);
+    l.katil('b', 'Can', 'p2p', 0);
+    l.koptu('a');
+    l.koparilanlariTemizle();
+    expect(l.katil('c', 'Efe', 'p2p', 0).kose).toBe(0);
+  });
+
+  it('izleyici, köşe boşalınca yeniden bağlandığında köşe alır', () => {
+    const l = new Lobi();
+    l.katil('a', 'Ali', 'p2p', 0);
+    l.katil('b', 'Can', 'p2p', 0);
+    l.katil('c', 'Efe', 'p2p', 0);
+    l.cikar('a');
+    expect(l.katil('c', 'Efe', 'p2p', 1).kose).toBe(0);
+  });
+});
+
+describe('oda kodu', () => {
+  it('her zaman 4 hanelidir', () => {
+    expect(odaKoduUret(() => 0)).toBe('1000');
+    expect(odaKoduUret(() => 0.99999)).toBe('9999');
+    for (let i = 0; i < 200; i++) expect(odaKoduGecerliMi(odaKoduUret())).toBe(true);
+    expect(odaKoduGecerliMi('12a4')).toBe(false);
+    expect(odaKoduGecerliMi('123')).toBe(false);
+  });
+});
+
+describe('mesajlar', () => {
+  it('geçerli telefon mesajlarını kabul eder', () => {
+    expect(telefonMesajiMi({ t: 'merhaba', cid: 'x1', ad: 'Ali' })).toBe(true);
+    expect(telefonMesajiMi({ t: 'yumruk', hareket: 'krose', sol: true })).toBe(true);
+    expect(telefonMesajiMi({ t: 'gard', acik: false })).toBe(true);
+    expect(telefonMesajiMi({ t: 'pong', z: 12.5 })).toBe(true);
+  });
+
+  it('bozuk mesajları reddeder', () => {
+    expect(telefonMesajiMi(null)).toBe(false);
+    expect(telefonMesajiMi({ t: 'yumruk', hareket: 'tekme', sol: true })).toBe(false);
+    expect(telefonMesajiMi({ t: 'yumruk', hareket: 'duz' })).toBe(false);
+    expect(telefonMesajiMi({ t: 'merhaba', cid: '', ad: 'x' })).toBe(false);
+    expect(telefonMesajiMi({ t: 'bilinmeyen' })).toBe(false);
+  });
+
+  it('isimleri temizler', () => {
+    expect(isimTemizle('  Efe   K  ', 'Oyuncu')).toBe('Efe K');
+    expect(isimTemizle('<script>', 'Oyuncu')).toBe('script');
+    expect(isimTemizle('   ', 'Oyuncu')).toBe('Oyuncu');
+    expect(isimTemizle('ÇokUzunBirİsimBuradaVar', 'x')).toHaveLength(14);
+  });
+});
+
+describe('hareket → yumruk', () => {
+  it('SOL butonu sol eli seçer', () => {
+    expect(hareketiYumrugaCevir('duz', true)).toBe('jab');
+    expect(hareketiYumrugaCevir('duz', false)).toBe('cross');
+    expect(hareketiYumrugaCevir('krose', true)).toBe('solKrose');
+    expect(hareketiYumrugaCevir('krose', false)).toBe('sagKrose');
+    expect(hareketiYumrugaCevir('aparkat', true)).toBe('solAparkat');
+    expect(hareketiYumrugaCevir('aparkat', false)).toBe('sagAparkat');
+  });
+});
