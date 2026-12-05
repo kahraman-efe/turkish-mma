@@ -12,6 +12,7 @@ export default defineConfig({
         index: 'index.html',
         ekran: 'ekran.html',
         kumanda: 'kumanda.html',
+        sensor: 'sensor.html',
       },
     },
   },

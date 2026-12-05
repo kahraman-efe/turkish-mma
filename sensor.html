@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#07080c" />
+    <title>Türkiye MMA – Sensör Lab</title>
+  </head>
+  <body class="lab">
+    <main>
+      <h1>SENSÖR <span>LAB</span></h1>
+      <p class="soluk">Telefonunun hareket sensörlerini dene, yumruklarını kaydet. Bu kayıtlar yumruk tanımayı ayarlamak için kullanılacak.</p>
+
+      <section class="kart">
+        <h2>1. Sensörleri aç</h2>
+        <button id="izinDugmesi" class="buton kirmizi">Sensörleri aç</button>
+        <p id="izinDurumu" class="durum"></p>
+      </section>
+
+      <section class="kart" id="kalibrasyonKarti">
+        <h2>2. Kalibrasyon</h2>
+        <p class="soluk">Telefonu ekranı avucuna bakacak şekilde <b>sağ yumruğunda</b> sıkıca tut, gard pozisyonunu al. Düğmeye bas ve 2 saniye kıpırdama.</p>
+        <button id="kalibreDugmesi" class="buton ikincil" disabled>Kalibre et</button>
+        <div class="ilerleme"><div id="kalibreIlerleme"></div></div>
+        <p id="kalibreDurumu" class="durum"></p>
+      </section>
+
+      <section class="kart">
+        <h2>Canlı sensör</h2>
+        <canvas id="grafik" class="grafik"></canvas>
+        <div class="lejant">
+          <span><i style="background: #ff5a6e"></i>x</span>
+          <span><i style="background: #4ade80"></i>y</span>
+          <span><i style="background: #60a5fa"></i>z</span>
+          <span><i style="background: rgba(200, 200, 200, 0.5)"></i>dönüş</span>
+          <span id="hz" class="sag">– Hz</span>
+        </div>
+        <div class="olcumler">
+          <div><b id="tepeIvme">0</b><small>en yüksek ivme (m/s²)</small></div>
+          <div><b id="tepeDonus">0</b><small>en yüksek dönüş (°/s)</small></div>
+        </div>
+      </section>
+
+      <section class="kart">
+        <h2>3. Hareket kaydı</h2>
+        <p class="soluk">Hareketi seç, <b>KAYDET</b>'e basılı tutarken yumruğu at, bırak. Her hareketten 10'ar tane kaydetmen yeterli.</p>
+        <div class="secim" id="etiketSecimi">
+          <button data-etiket="duz" class="secili">Düz</button>
+          <button data-etiket="krose">Kroşe</button>
+          <button data-etiket="aparkat">Aparkat</button>
+          <button data-etiket="gurultu">Yumruk değil</button>
+        </div>
+        <div class="secim" id="elSecimi">
+          <button data-el="sag" class="secili">Sağ el</button>
+          <button data-el="sol">Sol el</button>
+        </div>
+        <button id="kaydetDugmesi" class="kaydet" disabled>KAYDET<small>basılı tut</small></button>
+        <ul id="sayilar" class="sayilar"></ul>
+        <div class="dugmeler">
+          <button id="silDugmesi" class="buton ikincil" disabled>Sonuncuyu sil</button>
+          <button id="indirDugmesi" class="buton mavi" disabled>Kayıtları indir</button>
+        </div>
+        <p id="kayitDurumu" class="durum"></p>
+      </section>
+
+      <p class="uyari">Bileğine askı tak, etrafında kimse olmasın. <a href="./index.html">Ana sayfa</a></p>
+    </main>
+    <script type="module" src="/src/sensorlab/main.ts"></script>
+  </body>
+</html>
