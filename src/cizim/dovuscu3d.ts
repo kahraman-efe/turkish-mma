@@ -4,7 +4,7 @@
 // Bu dosya oyun durumunu sadece OKUR, değiştirmez.
 
 import * as THREE from 'three';
-import { yumrukFazi, type Dovus, type Kose } from '../oyun/dovus';
+import { yumrukFazi, KACIS_SURESI, type Dovus, type Kose } from '../oyun/dovus';
 import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
 import { toonMalzeme } from './malzeme';
 
@@ -320,12 +320,44 @@ export class Dovuscu3D {
       }
     }
 
-    // Nakavt ve zafer
+    // Kaçış: gövde yana kayar ve eğilir (yön dövüşçünün kendi solu/sağı)
+    let yanKayma = 0;
+    let yanYatma = 0;
+    if (d.kacis) {
+      const isaret = d.kacis.yon === 'sol' ? 1 : -1;
+      const m = Math.sin(Math.PI * Math.min(1, d.kacis.t / KACIS_SURESI));
+      yanKayma = isaret * 0.16 * m;
+      yanYatma = -isaret * 0.32 * m;
+      cokme += 0.07 * m;
+      this.solHedef.x += yanKayma;
+      this.sagHedef.x += yanKayma;
+      this.solHedef.y -= 0.05 * m;
+      this.sagHedef.y -= 0.05 * m;
+    }
+
+    // Maç sonu: nakavtta düşer, kararda kaybeden başını eğer, kazanan kollarını kaldırır
     let dusus = 0;
-    const kaybetti = dovus.kazanan !== null && dovus.kazanan !== this.kose;
-    const kazandi = dovus.kazanan === this.kose;
-    if (dovus.kazanan !== null && this.nakavtBaslangic === null) this.nakavtBaslangic = dovus.zaman;
-    if (this.nakavtBaslangic !== null) {
+    const sonuc = dovus.sonuc;
+    const kaybetti = !!sonuc && sonuc.kazanan !== null && sonuc.kazanan !== this.kose;
+    const kazandi = !!sonuc && sonuc.kazanan === this.kose;
+    if (sonuc && this.nakavtBaslangic === null) this.nakavtBaslangic = dovus.zaman;
+    if (this.nakavtBaslangic !== null && sonuc?.sebep !== 'nakavt') {
+      const t = (dovus.zaman - this.nakavtBaslangic) / 1000;
+      const z = Math.min(1, t / 0.8);
+      if (kaybetti) {
+        kafaEgilme += 0.45 * z;
+        this.solHedef.lerp(v(0.2, 1.15, 0.12), z);
+        this.sagHedef.lerp(v(-0.2, 1.15, 0.12), z);
+      } else if (kazandi && t > 0.6) {
+        const k = Math.min(1, (t - 0.6) / 0.5);
+        this.solHedef.lerp(v(0.3, 2.05, 0.05), k);
+        this.sagHedef.lerp(v(-0.3, 2.05, 0.05), k);
+        egilme -= 0.15 * k;
+      } else if (!kazandi) {
+        this.solHedef.lerp(v(0.18, 1.2, 0.15), z); // berabere: gard indirir
+        this.sagHedef.lerp(v(-0.18, 1.2, 0.15), z);
+      }
+    } else if (this.nakavtBaslangic !== null) {
       const t = (dovus.zaman - this.nakavtBaslangic) / 1000;
       if (kaybetti) {
         dusus = Math.min(1, t / 0.75) ** 2;
@@ -344,8 +376,8 @@ export class Dovuscu3D {
 
     this.dusme.rotation.x = -dusus * (Math.PI / 2 - 0.12);
     this.dusme.position.z = -dusus * 0.15;
-    this.govde.position.y = BEL_Y - cokme;
-    this.govde.rotation.set(egilme, donus, 0, 'YXZ');
+    this.govde.position.set(yanKayma, BEL_Y - cokme, 0);
+    this.govde.rotation.set(egilme, donus, yanYatma, 'YXZ');
     this.kafa.rotation.set(kafaEgilme - egilme * 0.6, kafaDonus - donus * 0.5, kafaYatma, 'YXZ');
 
     // IK: hedefler dövüşçü uzayında; gövde uzayına çevrilir.

@@ -23,7 +23,8 @@ ekran.html              bilgisayar: sahne + HUD
 kumanda.html            telefon kumandası (2. aşamada dolacak)
 src/oyun/yumruklar.ts   yumruk türleri, zamanlama, hasar, menzil
 src/oyun/dovus.ts       Dovus sınıfı: saf dövüş mantığı, olaylar (yumruk, isabet, blok, nakavt)
-src/oyun/cpu.ts         basit bilgisayar rakibi (test için)
+src/oyun/kombolar.ts    kombo listesi ve tanıma
+src/oyun/cpu.ts         basit bilgisayar rakibi (test için; ara sıra kaçar)
 src/cizim/arena.ts      oktagon, kafes, ışıklar, seyirci
 src/cizim/dovuscu3d.ts  kodla üretilen çizgi film dövüşçü, IK kollar, yumruk yörüngeleri, tepkiler
 src/cizim/efektler.ts   darbe ışığı, ter damlaları, kamera sarsıntısı
@@ -54,6 +55,10 @@ src/hareket/kayitOynat.ts    lab kayıt dosyalarını algılamadan geçirir
 
 ## Dövüş mantığı (src/oyun/dovus.ts)
 
+Olaylar: `yumruk`, `isabet`, `blok`, `tamBlok`, `kacis`, `kacti`, `kombo`, `raundBitti`, `raundBasladi`, `nakavt`, `macBitti {kazanan, sebep}`.
+Maç: `raund`, `raundFazi` ('raund' | 'dinlenme'), `kalan` (ms), `sonuc`. Ayarlar `MacAyari` (raund sayısı/süresi, dinlenme) ile değiştirilebilir.
+Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarpanı × (1 + kombo bonusu); gardda %20; tam blokta 0; kaçış penceresinde 0.
+
 - Her yumruk: **hazırlık → vurma → toparlanma** (ms değerleri `yumruklar.ts`'de).
 - Yumruk vurma dilimine girdiği anda bir kez sonuçlandırılır:
   - menzil < dövüş mesafesi → boşa
@@ -82,14 +87,16 @@ src/hareket/kayitOynat.ts    lab kayıt dosyalarını algılamadan geçirir
 | Telefon → Ekran | `merhaba` | cid, ad (her yeni yol açıldığında tekrar gönderilir) |
 | Telefon → Ekran | `yumruk` | hareket (duz/krose/aparkat), sol |
 | Telefon → Ekran | `gard` | acik |
+| Telefon → Ekran | `kac` | yon (sol/sag) |
 | Telefon → Ekran | `pong` | z (ping'in zamanı) |
 | Telefon → Ekran | `sensor` | durum (kapali/acik/hazir/yok), hz |
 | Ekran → Telefon | `hosgeldin` | kose (0/1/null), ad, oda |
 | Ekran → Telefon | `faz` | lobi / mac / sonuc |
 | Ekran → Telefon | `ping` | z, gecikme (ekranın ölçtüğü ms) |
-| Ekran → Telefon | `durum` | can, rakipCan, rakipAd (200 ms'de bir) |
+| Ekran → Telefon | `durum` | can, rakipCan, rakipAd, stamina, raund, raundFazi, kalan sn (200 ms'de bir) |
+| Ekran → Telefon | `bildirim` | metin, iyi (kombo, tam blok, kaçtın…) |
 | Ekran → Telefon | `darbe` | aldin, bloklandi |
-| Ekran → Telefon | `sonuc` | kazandin |
+| Ekran → Telefon | `sonuc` | kazandin, berabere, sebep |
 
 - Zaman aşımı: 5 sn ses yoksa "koptu"; lobide 20 sn sonra silinir.
 - Henüz yok: yumruk mesajına atış anı (`yas`) eklenip gecikme düzeltmesi yapılması.
@@ -125,3 +132,5 @@ sensör örneği → doğrusal ivme + dönüş (°/s) + gard açısı
 
 Değerler yapay hareketlere göre seçildi; gerçek kayıtlarla ayarlanacak (`tests/gercekKayit.test.ts`).
 Kroşede yön (sağdan sola / soldan sağa) önemsenmez; hangi elin vurduğunu SOL butonu belirler.
+
+Kaçış algılama (`yumrukTakip.ts`): süzülmüş yerçekimi yönünün oyuncunun "yan" eksenine izdüşümünden yana yatma açısı; |açı| ≥ 28° en az 60 ms, dedektör vuruşta değil, ivme < 6 m/s², son yumruktan > 400 ms → kaçış (eksi açı = sol). Açı 12°'nin altına inmeden yenisi yok.

@@ -90,6 +90,11 @@ export class YumrukDedektoru {
     this.dogrusal = new DogrusalIvme(this.isaret);
   }
 
+  /** Süzülmüş yerçekimi ("yukarı") yönü, telefon eksenlerinde (birim). */
+  get yercekimi(): V3 | null {
+    return this.gYonu ? birim(this.gYonu) : null;
+  }
+
   /** Her sensör örneğinde çağrılır. Bir vuruş bittiyse onu döner. */
   ekle(o: Ornek): Vurus | null {
     const a = this.dogrusal.hesapla(o);

@@ -136,6 +136,16 @@ function mesajAl(m: unknown) {
       break;
     case 'durum':
       $('#benCan').style.width = `${m.can}%`;
+      $('#benSta').style.width = `${m.stamina}%`;
+      $('#benSta').classList.toggle('yorgun', m.stamina < 30);
+      {
+        const saat = `${Math.floor(m.kalan / 60)}:${String(m.kalan % 60).padStart(2, '0')}`;
+        $('#raundYazi').textContent =
+          m.raundFazi === 'bitti' ? 'MAÇ BİTTİ' : m.raundFazi === 'dinlenme' ? `DİNLENME ${saat}` : `${m.raund}. RAUND ${saat}`;
+        const dk = $('#kDinlenme');
+        dk.classList.toggle('gizli', m.raundFazi !== 'dinlenme');
+        if (m.raundFazi === 'dinlenme') dk.innerHTML = `DİNLENME <b>${saat}</b><small>${m.raund + 1}. raund geliyor · nefeslen!</small>`;
+      }
       $('#rakipCan').style.width = `${m.rakipCan}%`;
       $('#rakipCanYazi').textContent = String(m.rakipCan);
       $('#rakipAd').textContent = m.rakipAd.toLocaleUpperCase('tr');
@@ -149,10 +159,23 @@ function mesajAl(m: unknown) {
         flas('isabet');
       }
       break;
+    case 'bildirim':
+      algilananGoster(m.metin, m.iyi ? 'iyi' : 'zayif');
+      if (m.iyi) titret([30, 40, 30]);
+      break;
     case 'sonuc': {
       const s = $('#kSonuc');
-      s.textContent = m.kazandin ? 'KAZANDIN!' : 'NAKAVT OLDUN';
+      s.textContent = m.berabere
+        ? 'BERABERE'
+        : m.kazandin
+          ? m.sebep === 'nakavt'
+            ? 'NAKAVTLA KAZANDIN!'
+            : 'KARARLA KAZANDIN!'
+          : m.sebep === 'nakavt'
+            ? 'NAKAVT OLDUN'
+            : 'KARARLA KAYBETTİN';
       s.className = 'k-sonuc ' + (m.kazandin ? 'kazandi' : 'kaybetti');
+      $('#kDinlenme').classList.add('gizli');
       titret(m.kazandin ? [60, 60, 60] : 400);
       break;
     }
@@ -208,6 +231,17 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-hareket]')) {
     () => {
       if (faz !== 'mac') return;
       baglanti?.gonder({ t: 'yumruk', hareket: el.dataset.hareket as Hareket, sol: solBasili });
+      titret(15);
+    },
+    () => {},
+  );
+}
+for (const el of document.querySelectorAll<HTMLElement>('[data-kac]')) {
+  basiliTut(
+    el,
+    () => {
+      if (faz !== 'mac') return;
+      baglanti?.gonder({ t: 'kac', yon: el.dataset.kac as 'sol' | 'sag' });
       titret(15);
     },
     () => {},
@@ -365,6 +399,13 @@ function takipOlayi(o: TakipOlayi) {
     }
     case 'belirsiz':
       algilananGoster('Yumruk anlaşılamadı', 'zayif');
+      break;
+    case 'kacis':
+      algilananGoster(o.yon === 'sol' ? '◀ KAÇIŞ' : 'KAÇIŞ ▶', 'iyi');
+      if (faz === 'mac') {
+        baglanti?.gonder({ t: 'kac', yon: o.yon });
+        titret(20);
+      }
       break;
   }
 }

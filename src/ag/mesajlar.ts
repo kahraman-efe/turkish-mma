@@ -9,6 +9,7 @@ export type TelefondanMesaj =
   | { t: 'merhaba'; cid: string; ad: string }
   | { t: 'yumruk'; hareket: Hareket; sol: boolean; guc?: number; guven?: number }
   | { t: 'gard'; acik: boolean }
+  | { t: 'kac'; yon: 'sol' | 'sag' }
   | { t: 'pong'; z: number }
   | { t: 'sensor'; durum: SensorDurumu; hz: number };
 
@@ -19,9 +20,20 @@ export type EkrandanMesaj =
   | { t: 'hosgeldin'; kose: Kose | null; ad: string; oda: string }
   | { t: 'ping'; z: number; gecikme: number }
   | { t: 'faz'; faz: 'lobi' | 'mac' | 'sonuc' }
-  | { t: 'durum'; can: number; rakipCan: number; rakipAd: string }
+  | {
+      t: 'durum';
+      can: number;
+      rakipCan: number;
+      rakipAd: string;
+      stamina: number;
+      raund: number;
+      raundFazi: 'raund' | 'dinlenme' | 'bitti';
+      /** Raundun ya da dinlenmenin kalan süresi (sn). */
+      kalan: number;
+    }
   | { t: 'darbe'; aldin: boolean; bloklandi: boolean }
-  | { t: 'sonuc'; kazandin: boolean };
+  | { t: 'bildirim'; metin: string; iyi: boolean }
+  | { t: 'sonuc'; kazandin: boolean; berabere: boolean; sebep: 'nakavt' | 'karar' | 'berabere' };
 
 export function telefonMesajiMi(x: unknown): x is TelefondanMesaj {
   if (!x || typeof x !== 'object') return false;
@@ -37,6 +49,8 @@ export function telefonMesajiMi(x: unknown): x is TelefondanMesaj {
       );
     case 'gard':
       return typeof m.acik === 'boolean';
+    case 'kac':
+      return m.yon === 'sol' || m.yon === 'sag';
     case 'pong':
       return typeof m.z === 'number';
     case 'sensor':

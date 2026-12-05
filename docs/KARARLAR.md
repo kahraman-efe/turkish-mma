@@ -16,3 +16,14 @@ Kullanıcıyla birlikte verilen kararlar. Yeni karar en alta, tarihiyle eklenir.
 Ek kurallar:
 - UFC adı, logoları ve gerçek dövüşçüler kullanılmaz.
 - Telefonla oynarken bilek askısı uyarısı gösterilir.
+
+## 2026-12-05 — 7. aşama varsayılanları (Claude önerdi, kullanıcı "sonra değiştiririz" dedi)
+
+| Konu | Değer |
+|---|---|
+| Raund | 3 × 60 sn, 10 sn dinlenme (dinlenmede stamina dolar, can +8) |
+| Karar | Nakavt yoksa daha çok hasar veren kazanır; fark < 0.5 berabere |
+| Stamina | Yumruk 6–12, kaçış 8; boşta +12/sn, gardda −1.5/sn; 30 altı hasar düşer (0'da yarı) |
+| Tam blok | Gard yumruktan ≤ 200 ms önce alınırsa: hasar yok, saldırgan 450 ms sersem |
+| Kaçış | Telefonu ≥ 28° yana yatırma (yedek: butonlar); 400 ms, korunma 50–330 ms |
+| Kombolar | 1-2, Çifte jab, 1-2-3, Kroşe ikilisi, Aparkat-kroşe, Cross-kroşe (%30–50 ek hasar) |

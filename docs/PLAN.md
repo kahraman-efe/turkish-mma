@@ -8,8 +8,8 @@
 | 4 | Yumruk sınıflandırma (durum makinesi, kurallar, kayıtlarla testler) | 2–4 gün | Bitti (2026-12-05), gerçek kayıtlarla ayarlanacak |
 | 5 | Hareketlerin animasyona aktarılması | 1–2 gün | Büyük ölçüde hazır (her tür kendi animasyonuyla oynuyor, güç hasara yansıyor); gecikme düzeltmesi yok |
 | 6 | İki oyunculu sistem | 0.5–1 gün | Hazır (2. aşamada lobiyle geldi) |
-| 7 | Hasar, stamina, 3 raund, dinlenme, istatistik | 1–2 gün | Sırada |
-| 8 | Görsel kalite ve sesler | 2–4 gün | |
+| 7 | Hasar, stamina, 3 raund, dinlenme, istatistik (+ kaçma, tam blok, kombolar) | 1–2 gün | Bitti (2026-12-05), değerler oynanışla ayarlanacak |
+| 8 | Görsel kalite ve sesler | 2–4 gün | Sırada |
 | 9 | Test ve yayın kontrolleri | 1 gün + sürekli | Yayın hattı kuruldu |
 
 ## İlk oynanabilir prototip

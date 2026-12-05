@@ -7,6 +7,7 @@ npm test          # vitest: tests/*.test.ts
 npm run build     # tip kontrolü (tsc) + derleme
 ```
 
+`tests/kurallar.test.ts`: stamina (harcama, yenilenme, gardda düşme, yorgunluk), raundlar ve dinlenme, karar ve berabere, tam blok (pencere, erken gard, otomatik gard), kaçma (pencere, bekleme, geç kaçış), kombolar.
 `tests/ag.test.ts`: lobi köşe atama ve yeniden bağlanma, oda kodu, mesaj doğrulama, hareket → yumruk.
 `tests/dovus.test.ts`: yumruk zamanlaması, her yumruğun menzili, tek isabet kuralı, gard, sersemleme, kontra, nakavt, istatistik, CPU.
 
@@ -45,7 +46,8 @@ Bilgisayarda hareket sensörü yok; betikler sayfaya `DeviceMotionEvent` / `Devi
 ```bash
 python3 araclar/sensor_lab.py http://localhost:8765 /tmp/goruntu/f        # lab: kalibrasyon (normal + ters işaret), yumruk kaydı
 python3 araclar/kumanda_sensor.py http://localhost:8765 /tmp/goruntu/g    # kumanda: kalibrasyon → ekranda sensör durumu, hareket göstergesi
-python3 araclar/sensorle_yumruk.py http://localhost:8765 /tmp/goruntu/j   # 3 düz yumrukla öğrenme → maçta sensörle kroşe ve SOL+aparkat ekrana ulaşır
+python3 araclar/sensorle_yumruk.py http://localhost:8765 /tmp/goruntu/j   # 3 düz yumrukla öğrenme → maçta sensörle kroşe, SOL+aparkat ve sola yatırınca kaçış
+python3 araclar/gorsel_kurallar.py http://localhost:8765 /tmp/goruntu/m    # ekran görüntüleri: kaçış, kombo, dinlenme, karar sonucu
 ```
 
 Not: `sensorle_yumruk.py` arka plan sekmesi yavaşlatmasını kapatan Chrome ayarlarıyla açılır; ekran yazılımsal grafikte yavaş olduğu için iki yumruk arasında `__mma.adim()` ile ilerletilir.

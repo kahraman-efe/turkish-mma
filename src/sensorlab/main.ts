@@ -139,6 +139,11 @@ function takipOlayi(o: TakipOlayi) {
     canli.className = 'algilanan iyi';
     return;
   }
+  if (o.tip === 'kacis') {
+    canli.textContent = `KAÇIŞ ${o.yon === 'sol' ? '◀ SOL' : 'SAĞ ▶'} (${o.aci}°)`;
+    canli.className = 'algilanan iyi';
+    return;
+  }
   const f = o.sonuc.ozellik;
   ayrinti.textContent = `ileri ${f.ileri} · yan ${f.yan} · yukarı ${f.yukari} · dikey dönüş ${f.dikeyDonus}° · yan dönüş ${f.yanDonus}° · ${o.vurus.sure} ms · tepe ${o.vurus.tepe}`;
   if (o.tip === 'yumruk') {

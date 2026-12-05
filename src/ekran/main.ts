@@ -3,7 +3,7 @@
 
 import '../ortak/stil.css';
 import * as THREE from 'three';
-import { Dovus, MAKS_CAN, DOVUS_MESAFESI, type Kose, type Olay } from '../oyun/dovus';
+import { Dovus, MAKS_CAN, MAKS_STAMINA, DOVUS_MESAFESI, type Kose, type Olay, type Yon } from '../oyun/dovus';
 import { Cpu } from '../oyun/cpu';
 import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
 import { arenaOlustur } from '../cizim/arena';
@@ -69,6 +69,7 @@ const ag = new EkranAgi({
   },
   yumruk: (kose, tur, guc) => dovus.yumrukAt(kose, tur, guc),
   gard: (kose, acik) => dovus.gardAyarla(kose, acik),
+  kac: (kose, yon) => dovus.kac(kose, yon),
 });
 const lobiPaneli = document.querySelector<HTMLElement>('#lobi')!;
 
@@ -126,6 +127,35 @@ window.setInterval(() => {
 
 function olayIsle(o: Olay) {
   ag.dovusOlayi(o);
+  switch (o.tip) {
+    case 'kacti':
+      bildirimGoster(o.kacan, 'KAÇTI!');
+      break;
+    case 'tamBlok': {
+      bildirimGoster(o.savunan, 'TAM BLOK!');
+      const sav = dovusculer3d[o.savunan];
+      efektler.darbe(sav.eldivenKonumu('sol').lerp(sav.eldivenKonumu('sag'), 0.5), 6, true);
+      heyecan = Math.min(1, heyecan + 0.2);
+      break;
+    }
+    case 'kombo':
+      bildirimGoster(o.kose, `${o.ad.toLocaleUpperCase('tr')} KOMBO!`);
+      heyecan = Math.min(1, heyecan + 0.2);
+      break;
+    case 'raundBasladi':
+      mesajGoster(`${o.raund}. RAUND`, 1400);
+      break;
+    case 'raundBitti':
+      if (o.raund < dovus.ayar.raundSayisi) mesajGoster('RAUND BİTTİ', 1600);
+      break;
+    case 'macBitti':
+      faz = 'sonuc';
+      ag.fazAyarla('sonuc');
+      nakavtGercekZaman ??= performance.now();
+      if (o.sonuc.sebep !== 'nakavt') mesajGoster(o.sonuc.sebep === 'berabere' ? 'BERABERE' : 'KARAR', 2000);
+      heyecan = 1;
+      break;
+  }
   if (o.tip === 'isabet' || o.tip === 'blok') {
     const saldiran = dovusculer3d[o.saldiran];
     const savunan = dovusculer3d[o.saldiran === 0 ? 1 : 0];
@@ -144,13 +174,17 @@ function olayIsle(o: Olay) {
     heyecan = 1;
     nakavtGercekZaman = performance.now();
     mesajGoster('NAKAVT!', 2200);
-    faz = 'sonuc';
-    ag.fazAyarla('sonuc');
   }
   hudGuncelle();
 }
 
 // --- Klavye ---
+const KACIS_TUSLARI: Record<string, { kose: Kose; yon: Yon }> = {
+  KeyZ: { kose: 0, yon: 'sol' },
+  KeyX: { kose: 0, yon: 'sag' },
+  KeyN: { kose: 1, yon: 'sol' },
+  KeyM: { kose: 1, yon: 'sag' },
+};
 const TUSLAR: Record<string, { kose: Kose; tur: YumrukTuru | 'gard' }> = {
   KeyQ: { kose: 0, tur: 'jab' },
   KeyW: { kose: 0, tur: 'cross' },
@@ -189,6 +223,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (faz !== 'mac') return;
+  const k = KACIS_TUSLARI[e.code];
+  if (k && !(k.kose === 1 && cpu)) {
+    dovus.kac(k.kose, k.yon);
+    return;
+  }
   const t = TUSLAR[e.code];
   if (!t) return;
   if (t.kose === 1 && cpu) return; // Mavi'yi CPU yönetiyor
@@ -207,7 +246,47 @@ const mesajKutusu = document.querySelector<HTMLElement>('#mesaj')!;
 const cpuEtiketi = document.querySelector<HTMLElement>('#cpuDurum')!;
 const isimler = [document.querySelector<HTMLElement>('#isim0')!, document.querySelector<HTMLElement>('#isim1')!];
 const sonucKutusu = document.querySelector<HTMLElement>('#sonuc')!;
+const staminaCubuklari = [document.querySelector<HTMLElement>('#sta0')!, document.querySelector<HTMLElement>('#sta1')!];
+const raundYazisi = document.querySelector<HTMLElement>('#raund')!;
+const dinlenmeKutusu = document.querySelector<HTMLElement>('#dinlenme')!;
+const bildirimler = [document.querySelector<HTMLElement>('#bildirim0')!, document.querySelector<HTMLElement>('#bildirim1')!];
+const bildirimZamanlayici = [0, 0];
 let mesajZamanlayici = 0;
+
+function bildirimGoster(kose: Kose, yazi: string) {
+  const el = bildirimler[kose]!;
+  el.textContent = yazi;
+  el.classList.remove('goster');
+  void el.offsetWidth;
+  el.classList.add('goster');
+  window.clearTimeout(bildirimZamanlayici[kose]);
+  bildirimZamanlayici[kose] = window.setTimeout(() => el.classList.remove('goster'), 1200);
+}
+
+const saat = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+let sonSaatYazisi = '';
+/** Her karede: raund saati, stamina çubukları, dinlenme sayacı. */
+function canliHud() {
+  dovus.dovusculer.forEach((d, i) => {
+    staminaCubuklari[i]!.style.width = `${(d.stamina / MAKS_STAMINA) * 100}%`;
+    staminaCubuklari[i]!.classList.toggle('yorgun', d.stamina < 30);
+  });
+  let yazi: string;
+  if (faz === 'lobi') yazi = 'LOBİ';
+  else if (dovus.bitti) yazi = 'MAÇ BİTTİ';
+  else if (dovus.raundFazi === 'dinlenme') yazi = `DİNLENME · ${saat(dovus.kalan)}`;
+  else yazi = `${dovus.raund}. RAUND · ${saat(dovus.kalan)}`;
+  if (yazi !== sonSaatYazisi) {
+    sonSaatYazisi = yazi;
+    raundYazisi.textContent = yazi;
+    const dinlenmede = faz !== 'lobi' && !dovus.bitti && dovus.raundFazi === 'dinlenme';
+    dinlenmeKutusu.classList.toggle('gizli', !dinlenmede);
+    if (dinlenmede) dinlenmeKutusu.innerHTML = `DİNLENME <b>${saat(dovus.kalan)}</b><small>${dovus.raund + 1}. raund geliyor · stamina doldu, can +${dovus.ayar.dinlenmeCan}</small>`;
+  }
+}
 
 function mesajGoster(yazi: string, sure: number) {
   mesajKutusu.textContent = yazi;
@@ -232,15 +311,31 @@ function hudGuncelle() {
     return 'klavye';
   };
   cpuEtiketi.textContent = `Kırmızı: ${kontrol(0)} · Mavi: ${kontrol(1)} · C: bilgisayar rakibi ${cpuAcik ? 'açık' : 'kapalı'} · Esc: lobi`;
-  if (dovus.bitti && dovus.kazanan !== null) {
-    const k = dovus.dovusculer[dovus.kazanan];
+  if (dovus.sonuc) {
+    const s = dovus.sonuc;
+    const [a, b] = dovus.dovusculer;
+    const baslik =
+      s.kazanan === null
+        ? '<h2>BERABERE</h2>'
+        : `<h2 class="kose${s.kazanan}">${dovus.dovusculer[s.kazanan].ad.toLocaleUpperCase('tr')} KAZANDI</h2>`;
+    const sebep = s.sebep === 'nakavt' ? `Nakavt · ${dovus.raund}. raund` : s.sebep === 'karar' ? 'Hakem kararı (verilen hasara göre)' : 'Hakem kararı: eşit hasar';
+    const yuzde = (x: { atilan: number; isabet: number }) => (x.atilan ? `%${Math.round((x.isabet / x.atilan) * 100)}` : '–');
+    const satir = (ad: string, f: (i: typeof a.istatistik) => string | number) =>
+      `<tr><td>${ad}</td><td>${f(a.istatistik)}</td><td>${f(b.istatistik)}</td></tr>`;
     sonucKutusu.innerHTML = `
-      <h2 class="kose${k.kose}">${k.ad.toLocaleUpperCase('tr')} KAZANDI</h2>
+      ${baslik}
+      <p class="sebep">${sebep}</p>
       <table>
-        <tr><th></th><th>${dovus.dovusculer[0].ad}</th><th>${dovus.dovusculer[1].ad}</th></tr>
-        <tr><td>Atılan yumruk</td><td>${dovus.dovusculer[0].istatistik.atilan}</td><td>${dovus.dovusculer[1].istatistik.atilan}</td></tr>
-        <tr><td>İsabet</td><td>${dovus.dovusculer[0].istatistik.isabet}</td><td>${dovus.dovusculer[1].istatistik.isabet}</td></tr>
-        <tr><td>Gardda kalan</td><td>${dovus.dovusculer[0].istatistik.bloklanan}</td><td>${dovus.dovusculer[1].istatistik.bloklanan}</td></tr>
+        <tr><th></th><th class="kose0">${a.ad}</th><th class="kose1">${b.ad}</th></tr>
+        ${satir('Atılan yumruk', (i) => i.atilan)}
+        ${satir('İsabet', (i) => `${i.isabet} (${yuzde(i)})`)}
+        ${satir('Verilen hasar', (i) => Math.round(i.hasar))}
+        ${satir('En güçlü vuruş', (i) => Math.round(i.enGuclu))}
+        ${satir('Kombo', (i) => i.kombo)}
+        ${satir('Rakip gardına gelen', (i) => i.bloklanan)}
+        ${satir('Rakibin kaçtığı', (i) => i.kacilan)}
+        ${satir('Tam blok', (i) => i.tamBlok)}
+        ${satir('Başarılı kaçış', (i) => i.kacis)}
       </table>
       <p>Rövanş için <kbd>Enter</kbd> · Lobiye dönmek için <kbd>Esc</kbd></p>`;
     window.setTimeout(() => {
@@ -263,7 +358,7 @@ function kameraGuncelle(zamanSn: number) {
     yaricap = 3.9 - 1.2 * z;
     yukseklik = 1.65 - 0.3 * z;
     aci += t * 0.25;
-    const kazanan = dovus.kazanan === 0 ? -0.5 : 0.5;
+    const kazanan = dovus.kazanan === 0 ? -0.5 : dovus.kazanan === 1 ? 0.5 : 0;
     bakis.lerp(new THREE.Vector3(kazanan * z, 1.15, 0), 0.03);
   } else {
     bakis.lerp(new THREE.Vector3(0, 1.15, 0), 0.05);
@@ -290,6 +385,7 @@ function kare(simdi: number) {
   arena.guncelle(zamanSn, heyecan);
   efektler.guncelle(dtGercek * zamanOlcegi);
   kameraGuncelle(zamanSn);
+  canliHud();
   cizici.render(sahne, kamera);
   requestAnimationFrame(kare);
 }

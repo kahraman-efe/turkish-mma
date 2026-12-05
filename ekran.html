@@ -12,13 +12,19 @@
     <header class="hud">
       <div class="oyuncu kose0">
         <div class="isim" id="isim0">KIRMIZI</div>
-        <div class="cubuk"><div class="dolu" id="can0"></div></div>
+        <div class="cubuklar">
+          <div class="cubuk"><div class="dolu" id="can0"></div></div>
+          <div class="stamina"><div id="sta0"></div></div>
+        </div>
         <div class="sayi" id="canYazi0">100</div>
       </div>
-      <div class="raund">1. RAUND</div>
+      <div class="raund" id="raund">1. RAUND</div>
       <div class="oyuncu kose1">
         <div class="sayi" id="canYazi1">100</div>
-        <div class="cubuk"><div class="dolu" id="can1"></div></div>
+        <div class="cubuklar">
+          <div class="cubuk"><div class="dolu" id="can1"></div></div>
+          <div class="stamina"><div id="sta1"></div></div>
+        </div>
         <div class="isim" id="isim1">MAVİ</div>
       </div>
     </header>
@@ -55,12 +61,15 @@
       </div>
     </section>
 
+    <div id="bildirim0" class="bildirim kose0"></div>
+    <div id="bildirim1" class="bildirim kose1"></div>
+    <div id="dinlenme" class="dinlenme gizli"></div>
     <div id="mesaj" class="mesaj gizli">DÖVÜŞ!</div>
     <div id="sonuc" class="sonuc gizli"></div>
 
     <footer class="yardim">
-      <div><b class="kose0">Kırmızı</b> <kbd>Q</kbd> jab <kbd>W</kbd> cross <kbd>E</kbd>/<kbd>R</kbd> kroşe <kbd>D</kbd>/<kbd>F</kbd> aparkat <kbd>A</kbd> gard</div>
-      <div><b class="kose1">Mavi</b> <kbd>U</kbd> jab <kbd>I</kbd> cross <kbd>O</kbd>/<kbd>P</kbd> kroşe <kbd>J</kbd>/<kbd>K</kbd> aparkat <kbd>L</kbd> gard</div>
+      <div><b class="kose0">Kırmızı</b> <kbd>Q</kbd> jab <kbd>W</kbd> cross <kbd>E</kbd>/<kbd>R</kbd> kroşe <kbd>D</kbd>/<kbd>F</kbd> aparkat <kbd>A</kbd> gard <kbd>Z</kbd>/<kbd>X</kbd> kaç</div>
+      <div><b class="kose1">Mavi</b> <kbd>U</kbd> jab <kbd>I</kbd> cross <kbd>O</kbd>/<kbd>P</kbd> kroşe <kbd>J</kbd>/<kbd>K</kbd> aparkat <kbd>L</kbd> gard <kbd>N</kbd>/<kbd>M</kbd> kaç</div>
       <div id="cpuDurum"></div>
     </footer>
 

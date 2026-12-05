@@ -13,6 +13,7 @@ export interface AgOlaylari {
   lobiDegisti(): void;
   yumruk(kose: Kose, tur: YumrukTuru, guc?: number): void;
   gard(kose: Kose, acik: boolean): void;
+  kac(kose: Kose, yon: 'sol' | 'sag'): void;
 }
 
 const ZAMAN_ASIMI = 5000; // bu kadar ses gelmeyen telefon "koptu" sayılır
@@ -113,6 +114,9 @@ export class EkranAgi {
       case 'gard':
         if (this.faz === 'mac' && u.kose !== null) this.olaylar.gard(u.kose, m.acik);
         break;
+      case 'kac':
+        if (this.faz === 'mac' && u.kose !== null) this.olaylar.kac(u.kose, m.yon);
+        break;
       case 'sensor':
         u.sensor = { durum: m.durum, hz: Math.round(m.hz) };
         this.olaylar.lobiDegisti();
@@ -159,7 +163,16 @@ export class EkranAgi {
       if (u.kose === null) continue;
       const ben = dovus.dovusculer[u.kose];
       const rakip = dovus.dovusculer[u.kose === 0 ? 1 : 0];
-      this.gonder(u, { t: 'durum', can: Math.ceil(ben.can), rakipCan: Math.ceil(rakip.can), rakipAd: rakip.ad });
+      this.gonder(u, {
+        t: 'durum',
+        can: Math.ceil(ben.can),
+        rakipCan: Math.ceil(rakip.can),
+        rakipAd: rakip.ad,
+        stamina: Math.round(ben.stamina),
+        raund: dovus.raund,
+        raundFazi: dovus.bitti ? 'bitti' : dovus.raundFazi,
+        kalan: Math.max(0, Math.ceil(dovus.kalan / 1000)),
+      });
     }
   }
 
@@ -173,11 +186,35 @@ export class EkranAgi {
       if (s) this.gonder(s, { t: 'darbe', aldin: true, bloklandi });
       if (a) this.gonder(a, { t: 'darbe', aldin: false, bloklandi });
     }
-    if (o.tip === 'nakavt') {
-      for (const k of [0, 1] as const) {
-        const u = this.lobi.koseSahibi(k);
-        if (u) this.gonder(u, { t: 'sonuc', kazandin: o.kazanan === k });
-      }
+    const bildir = (k: Kose, metin: string, iyi: boolean) => {
+      const u = this.lobi.koseSahibi(k);
+      if (u) this.gonder(u, { t: 'bildirim', metin, iyi });
+    };
+    const rakip = (k: Kose): Kose => (k === 0 ? 1 : 0);
+    switch (o.tip) {
+      case 'kombo':
+        bildir(o.kose, `${o.ad.toLocaleUpperCase('tr')} KOMBO!`, true);
+        break;
+      case 'tamBlok':
+        bildir(o.savunan, 'TAM BLOK!', true);
+        bildir(rakip(o.savunan), 'Tam bloklandın', false);
+        break;
+      case 'kacti':
+        bildir(o.kacan, 'KAÇTIN!', true);
+        bildir(rakip(o.kacan), 'Rakip kaçtı', false);
+        break;
+      case 'macBitti':
+        for (const k of [0, 1] as const) {
+          const u = this.lobi.koseSahibi(k);
+          if (u)
+            this.gonder(u, {
+              t: 'sonuc',
+              kazandin: o.sonuc.kazanan === k,
+              berabere: o.sonuc.kazanan === null,
+              sebep: o.sonuc.sebep,
+            });
+        }
+        break;
     }
   }
 }

@@ -207,3 +207,48 @@ describe('yumruk takibi (kumanda akışı)', () => {
     expect(olaylar.slice(3).map((o) => (o!.tip === 'yumruk' ? o!.hareket : '?'))).toEqual(['krose', 'aparkat', 'duz']);
   });
 });
+
+describe('yana yatırarak kaçış', () => {
+  async function kur(tutIdx = 0) {
+    const { YumrukTakip } = await import('../src/hareket/yumrukTakip');
+    const tut = TUTUSLAR[tutIdx]!;
+    const r = new Rastgele(6);
+    const u = new Uretici(tut, AYAR, r);
+    const takip = new YumrukTakip({ yukari: tut.yukari, isaret: 1, hz: 60, sallanti: 0.1, dogrusalIvmeVar: true });
+    u.sakin(500);
+    for (let i = 0; i < 3; i++) {
+      u.vurus('duz', 25, 230);
+      u.sakin(350);
+    }
+    u.sakin(300);
+    return { u, takip };
+  }
+  const calistir = (u: Uretici, takip: { ekle: (o: Uretici['ornekler'][number]) => unknown }) =>
+    u.ornekler.map((o) => takip.ekle(o)).filter((x): x is { tip: string; yon?: string } => x !== null).filter((x) => x.tip === 'kacis');
+
+  it.each([0, 2, 3])('tutuş %i: sola ve sağa yatırma doğru yönde kaçış verir, her yatırma bir kez', async (i) => {
+    const { u, takip } = await kur(i);
+    u.egil('sol', 40, 300);
+    u.sakin(300);
+    u.egil('sag', 40, 300);
+    u.sakin(300);
+    const k = calistir(u, takip);
+    expect(k.map((x) => x.yon)).toEqual(['sol', 'sag']);
+  });
+
+  it('hafif yatırma (15°) kaçış sayılmaz', async () => {
+    const { u, takip } = await kur();
+    u.egil('sol', 15, 400);
+    u.sakin(300);
+    expect(calistir(u, takip)).toHaveLength(0);
+  });
+
+  it('yumruklar kaçış sayılmaz', async () => {
+    const { u, takip } = await kur();
+    for (const t of ['duz', 'krose', 'aparkat', 'duz'] as const) {
+      u.vurus(t, 28, 260);
+      u.sakin(350);
+    }
+    expect(calistir(u, takip)).toHaveLength(0);
+  });
+});

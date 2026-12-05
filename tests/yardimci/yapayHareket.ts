@@ -119,6 +119,28 @@ export class Uretici {
     }
   }
 
+  /** Gard pozisyonunda telefonu yana yatırma (sola: yukarı yönü telefonun "yan" eksenine göre eksiye kayar). */
+  egil(yon: 'sol' | 'sag', derece: number, tutma: number) {
+    const isaret = yon === 'sol' ? -1 : 1;
+    const u = this.tut.yukari;
+    const s = this.yan;
+    const adim = (aci: number) => {
+      const r = (aci * Math.PI) / 180;
+      const y: V3 = birim([
+        u[0] * Math.cos(r) + isaret * s[0] * Math.sin(r),
+        u[1] * Math.cos(r) + isaret * s[1] * Math.sin(r),
+        u[2] * Math.cos(r) + isaret * s[2] * Math.sin(r),
+      ]);
+      this.ornek([0, 0, 0], [0, 0, 0], y);
+    };
+    const bas = this.t;
+    while (this.t < bas + 150) adim((derece * (this.t - bas)) / 150); // yatır
+    const tut = this.t;
+    while (this.t < tut + tutma) adim(derece); // tut
+    const don = this.t;
+    while (this.t < don + 150) adim(derece * (1 - (this.t - don) / 150)); // geri dön
+  }
+
   /** Yürüme: düşük genlikli tekrarlayan ivme. */
   yurume(ms: number) {
     const bas = this.t;
