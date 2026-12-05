@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { YumrukDedektoru, type Vurus } from '../src/hareket/dedektor';
+import { IleriOgrenici, MIN_GUVEN, siniflandir, type Eksenler } from '../src/hareket/siniflandirici';
+import { nokta } from '../src/sensor/vektor';
+import type { Hareket } from '../src/oyun/kontrol';
+import { Rastgele, TUTUSLAR, Uretici, type Tutus, type UretimAyari } from './yardimci/yapayHareket';
+import { KayitTutucu, type Etiket } from '../src/sensor/kayit';
+import { dosyayiDegerlendir } from '../src/hareket/kayitOynat';
+
+const AYAR: UretimAyari = { hz: 60, dogrusalVer: true, isaret: 1, gurultu: 0.25 };
+
+function vuruslar(u: Uretici, d: YumrukDedektoru): Vurus[] {
+  const sonuc: Vurus[] = [];
+  for (const o of u.ornekler) {
+    const v = d.ekle(o);
+    if (v) sonuc.push(v);
+  }
+  return sonuc;
+}
+
+/** Kalibre et, 3 düz yumrukla ileriyi öğren, eksenleri dön. */
+function ogren(tut: Tutus, ayar: UretimAyari, r: Rastgele): { eksen: Eksenler; d: YumrukDedektoru; u: Uretici } {
+  const u = new Uretici(tut, ayar, r);
+  const d = new YumrukDedektoru({ yukari: tut.yukari, isaret: ayar.isaret });
+  u.sakin(500);
+  for (let i = 0; i < 3; i++) {
+    u.vurus('duz', r.aralik(18, 30), r.aralik(180, 280));
+    u.sakin(350);
+  }
+  const ogrenici = new IleriOgrenici(tut.yukari);
+  let eksen: Eksenler | null = null;
+  for (const v of vuruslar(u, d)) eksen = ogrenici.ekle(v) ?? eksen;
+  if (!eksen) throw new Error('ileri öğrenilemedi');
+  return { eksen, d, u: new Uretici(tut, ayar, r) };
+}
+
+describe('ileri ekseni öğrenme', () => {
+  it.each(TUTUSLAR.map((t) => [t.ad, t] as const))('%s: 3 düz yumruktan ileri yön doğru bulunur', (_ad, tut) => {
+    const { eksen } = ogren(tut, AYAR, new Rastgele(3));
+    expect(nokta(eksen.ileri, tut.ileri)).toBeGreaterThan(0.95);
+  });
+});
+
+describe('yumruk sınıflandırma (yapay hareketler)', () => {
+  const durumlar: [string, UretimAyari][] = [
+    ['60 Hz, cihaz doğrusal ivme veriyor', AYAR],
+    ['60 Hz, doğrusal ivme hesaplanıyor', { ...AYAR, dogrusalVer: false }],
+    ['100 Hz, ters işaret (eski iOS)', { ...AYAR, hz: 100, isaret: -1 }],
+  ];
+
+  it.each(durumlar)('%s: her tutuşta en az %%95 doğru, hiç kaçırma yok', (_ad, ayar) => {
+    let dogru = 0;
+    let toplam = 0;
+    const hatalar: string[] = [];
+    for (const tut of TUTUSLAR) {
+      const r = new Rastgele(99);
+      const { eksen, d, u } = ogren(tut, ayar, r);
+      const sira: Hareket[] = [];
+      for (let i = 0; i < 8; i++) sira.push('duz', 'krose', 'aparkat');
+      // karışık sıra
+      for (let i = sira.length - 1; i > 0; i--) {
+        const j = Math.floor(r.sayi() * (i + 1));
+        [sira[i], sira[j]] = [sira[j]!, sira[i]!];
+      }
+      u.sakin(400);
+      for (const tur of sira) {
+        u.vurus(tur, r.aralik(16, 34), r.aralik(180, 320), r.sayi() < 0.8 ? 1 : -1);
+        u.sakin(r.aralik(250, 450));
+      }
+      const bulunan = vuruslar(u, d);
+      expect(bulunan.length, `${tut.ad}: algılanan sayısı`).toBe(sira.length);
+      bulunan.forEach((v, i) => {
+        const s = siniflandir(v, eksen);
+        toplam++;
+        if (s.hareket === sira[i] && s.guven >= MIN_GUVEN) dogru++;
+        else hatalar.push(`${tut.ad}: ${sira[i]} → ${s.hareket} (güven ${s.guven}) ${JSON.stringify(s.ozellik)}`);
+      });
+    }
+    expect(dogru / toplam, hatalar.slice(0, 5).join('\n')).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it('güç zirveyle artar ve 0.3–1 arasındadır', () => {
+    const tut = TUTUSLAR[0]!;
+    const r = new Rastgele(5);
+    const { d, u } = ogren(tut, AYAR, r);
+    u.sakin(400);
+    u.vurus('duz', 14, 220);
+    u.sakin(400);
+    u.vurus('duz', 40, 220);
+    u.sakin(400);
+    const [zayif, guclu] = vuruslar(u, d);
+    expect(zayif!.guc).toBeGreaterThanOrEqual(0.3);
+    expect(guclu!.guc).toBeGreaterThan(zayif!.guc);
+    expect(guclu!.guc).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('yanlış pozitifler', () => {
+  const kur = () => {
+    const tut = TUTUSLAR[0]!;
+    const u = new Uretici(tut, AYAR, new Rastgele(8));
+    const d = new YumrukDedektoru({ yukari: tut.yukari, isaret: 1 });
+    u.sakin(500);
+    return { u, d };
+  };
+
+  it('yürümek yumruk sayılmaz', () => {
+    const { u, d } = kur();
+    u.yurume(5000);
+    expect(vuruslar(u, d)).toHaveLength(0);
+  });
+
+  it('telefonu hızlıca sallamak (2 sn) yumruk sayılmaz', () => {
+    const { u, d } = kur();
+    u.sallama(2000);
+    u.sakin(500);
+    expect(vuruslar(u, d)).toHaveLength(0);
+  });
+
+  it('telefonu cebe koymak yumruk sayılmaz', () => {
+    const { u, d } = kur();
+    u.cebeKoy(1500);
+    for (let i = 0; i < 30; i++) u.ornek([0, 0, 0], [0, 0, 0], [0, 0, 1]); // cepte yan yatmış
+    expect(vuruslar(u, d)).toHaveLength(0);
+  });
+
+  it('hafif kıpırdama (zirve eşiğin altında) yumruk sayılmaz', () => {
+    const { u, d } = kur();
+    for (let i = 0; i < 5; i++) {
+      u.vurus('duz', 8, 250);
+      u.sakin(300);
+    }
+    expect(vuruslar(u, d)).toHaveLength(0);
+  });
+
+  it('gard açısından çok sapmış telefonla atılan hareket sayılmaz', () => {
+    const tut = TUTUSLAR[0]!;
+    const yatik: Tutus = { ...tut, yukari: [0, 0, 1] }; // telefon 90° yatmış
+    const u = new Uretici(yatik, AYAR, new Rastgele(2));
+    const d = new YumrukDedektoru({ yukari: tut.yukari, isaret: 1 });
+    u.sakin(500);
+    u.vurus('duz', 30, 220);
+    u.sakin(400);
+    expect(vuruslar(u, d)).toHaveLength(0);
+  });
+
+  it('hızlı ardışık yumruklar (jab-cross, 250 ms arayla) ikisi de sayılır, biri iki kez sayılmaz', () => {
+    const { u, d } = kur();
+    u.vurus('duz', 25, 200);
+    u.sakin(150);
+    u.vurus('duz', 28, 220);
+    u.sakin(400);
+    expect(vuruslar(u, d)).toHaveLength(2);
+  });
+});
+
+describe('kayıt dosyası değerlendirme (sensör lab biçimi)', () => {
+  it('lab ile kaydedilmiş gibi bir dosyayı doğru değerlendirir', () => {
+    const tut = TUTUSLAR[3]!;
+    const r = new Rastgele(21);
+    const u = new Uretici(tut, { ...AYAR, dogrusalVer: false }, r);
+    const k = new KayitTutucu(400);
+    const etiketler: Etiket[] = [];
+    for (let i = 0; i < 6; i++) etiketler.push('duz', 'krose', 'aparkat');
+    etiketler.push('gurultu', 'gurultu');
+    u.sakin(600);
+    for (const e of etiketler) {
+      // Kullanıcı KAYDET'e basar, hareketi yapar, bırakır.
+      const bas = u.ornekler.length;
+      u.sakin(300);
+      for (const o of u.ornekler.slice(bas)) k.ekle(o);
+      k.baslat(e, 'sag');
+      const ara = u.ornekler.length;
+      if (e === 'gurultu') u.yurume(900);
+      else u.vurus(e, r.aralik(18, 32), r.aralik(190, 300));
+      u.sakin(250);
+      for (const o of u.ornekler.slice(ara)) k.ekle(o);
+      k.bitir();
+    }
+    const dosya = k.dosya('test', 60, { yukari: tut.yukari, isaret: 1, hz: 60, sallanti: 0.1, dogrusalIvmeVar: false });
+    const rapor = dosyayiDegerlendir(JSON.parse(JSON.stringify(dosya)));
+    expect(rapor.eksenOgrenildi).toBe(true);
+    expect(rapor.yumrukSayisi).toBe(18);
+    expect(rapor.dogruluk).toBeGreaterThanOrEqual(0.9);
+    expect(rapor.gurultuYanlis).toBe(0);
+  });
+});
