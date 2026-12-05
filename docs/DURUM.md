@@ -14,9 +14,12 @@ Son güncelleme: 2026-12-05
 - Telefon kumandası: katılma (isim + gerekirse oda kodu; katılınca yazı alanı silinir), köşe rozeti, bağlantı ve gecikme göstergesi, can çubukları, DÜZ/KROŞE/APARKAT, basılı tutulan SOL ve GARD, darbe alınca titreşim (Android) + ekran flaşı, sonuç yazısı, ekranın kararmaması (Wake Lock).
 - Testler: 26 birim testi + `araclar/uctan_uca.py` (ekran + iki kumanda, yerel mod).
 
+- Lobide köşe boşalınca bekleyen izleyici telefon kendiliğinden o köşeye geçer.
+
 ### Doğrulananlar
 - Birim testleri, tip kontrolü, derleme.
 - Yerel modda uçtan uca: iki telefon doğru köşelere oturuyor, maç başlıyor, SOL+DÜZ = jab, DÜZ = cross, gardda blok doğru hesaplanıyor, konsol temiz.
+- Gerçek internet üzerinden (yayındaki site, kullanıcının bilgisayarındaki tarayıcı, iki sekme): doğrudan yol (PeerJS) bağlandı, gecikme ~4 ms. Sadece MQTT'ye zorlanan kumanda da bağlandı; gecikme ilk sürümde ~560 ms idi, sunucular aynı anda denenince ~270–340 ms (broker.emqx.io kazandı). Yedek yol dövüş için yavaş; asıl hedef aynı Wi-Fi'da doğrudan yol.
 
 ### Doğrulanmayanlar
 - Gerçek telefonlarla deneme (kullanıcı yapacak).

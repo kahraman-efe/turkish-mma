@@ -42,6 +42,31 @@ describe('lobi', () => {
   });
 });
 
+describe('izleyici yerleştirme', () => {
+  it('köşe boşalınca bağlı izleyici kendiliğinden köşeye geçer', () => {
+    const l = new Lobi();
+    l.katil('a', 'Ali', 'p2p', 0);
+    l.katil('b', 'Can', 'p2p', 0);
+    l.katil('c', 'Efe', 'p2p', 0);
+    l.koptu('b');
+    l.koparilanlariTemizle();
+    const yerlesen = l.izleyicileriYerlestir();
+    expect(yerlesen.map((u) => u.cid)).toEqual(['c']);
+    expect(l.koseSahibi(1)?.cid).toBe('c');
+  });
+
+  it('bağlı olmayan izleyici yerleştirilmez', () => {
+    const l = new Lobi();
+    l.katil('a', 'Ali', 'p2p', 0);
+    l.katil('b', 'Can', 'p2p', 0);
+    l.katil('c', 'Efe', 'p2p', 0);
+    l.koptu('c');
+    l.cikar('b');
+    expect(l.izleyicileriYerlestir()).toEqual([]);
+    expect(l.koseSahibi(1)).toBeNull();
+  });
+});
+
 describe('oda kodu', () => {
   it('her zaman 4 hanelidir', () => {
     expect(odaKoduUret(() => 0)).toBe('1000');

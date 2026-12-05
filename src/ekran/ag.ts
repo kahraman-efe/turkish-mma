@@ -132,6 +132,13 @@ export class EkranAgi {
       }
       this.gonder(u, { t: 'ping', z: simdi, gecikme: Math.round(u.rtt ?? -1) });
     }
+    if (this.faz === 'lobi') {
+      for (const u of this.lobi.izleyicileriYerlestir()) {
+        this.gonder(u, { t: 'hosgeldin', kose: u.kose, ad: u.ad, oda: this.kod });
+        this.gonder(u, { t: 'faz', faz: this.faz });
+        degisti = true;
+      }
+    }
     if (degisti) this.olaylar.lobiDegisti();
   }
 

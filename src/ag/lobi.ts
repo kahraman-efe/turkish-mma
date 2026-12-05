@@ -47,6 +47,19 @@ export class Lobi {
     for (const [cid, u] of this.uyeler) if (!u.bagli) this.uyeler.delete(cid);
   }
 
+  /** Boş köşe varsa bağlı izleyicileri (katılma sırasıyla) köşelere yerleştirir. Yerleşenleri döner. */
+  izleyicileriYerlestir(): Uye[] {
+    const yerlesen: Uye[] = [];
+    for (const u of this.uyeler.values()) {
+      if (u.kose !== null || !u.bagli) continue;
+      const k = this.bosKose();
+      if (k === null) break;
+      u.kose = k;
+      yerlesen.push(u);
+    }
+    return yerlesen;
+  }
+
   koseSahibi(kose: Kose): Uye | null {
     for (const u of this.uyeler.values()) if (u.kose === kose) return u;
     return null;
