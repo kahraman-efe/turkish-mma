@@ -39,6 +39,8 @@ export interface Kalibrasyon {
   sallanti: number;
   /** Cihaz yerçekimi çıkarılmış ivme veriyor mu? */
   dogrusalIvmeVar: boolean;
+  /** İlk düz yumruklardan öğrenilen oyuncu eksenleri (telefon eksenlerinde). */
+  eksenler?: { yukari: V3; ileri: V3; yan: V3 };
 }
 
 export type KalibrasyonSonucu = { tamam: true; kal: Kalibrasyon } | { tamam: false; sebep: string };

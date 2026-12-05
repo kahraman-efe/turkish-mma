@@ -67,7 +67,7 @@ const ag = new EkranAgi({
     if (faz === 'lobi') lobiCiz(ag, cpuAcik);
     hudGuncelle();
   },
-  yumruk: (kose, tur) => dovus.yumrukAt(kose, tur),
+  yumruk: (kose, tur, guc) => dovus.yumrukAt(kose, tur, guc),
   gard: (kose, acik) => dovus.gardAyarla(kose, acik),
 });
 const lobiPaneli = document.querySelector<HTMLElement>('#lobi')!;

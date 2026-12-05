@@ -1,10 +1,10 @@
-// Telefon kumandası. 3. aşama: sensör izni, kalibrasyon ve hareket göstergesi.
-// Yumruklar şimdilik butonlarla atılıyor; sensörle yumruk tanıma 4. aşamada.
+// Telefon kumandası: katılma, sensör izni + kalibrasyon + ileri öğrenme, sensörle yumruk, yedek butonlar.
 import '../ortak/stil.css';
 import { kumandaBaglan, type KumandaBaglantisi, type Yol } from '../ag/tasima';
 import { ekranMesajiMi, isimTemizle, type Hareket, type SensorDurumu } from '../ag/mesajlar';
 import { SensorOkuyucu, izinIste, izinMesaji } from '../sensor/okuyucu';
 import { DogrusalIvme, type Kalibrasyon } from '../sensor/kalibrasyon';
+import { YumrukTakip, HAREKET_ADI, type TakipOlayi } from '../hareket/yumrukTakip';
 import { uzunluk } from '../sensor/vektor';
 import { odaKoduGecerliMi } from '../ag/lobi';
 import type { Kose } from '../oyun/dovus';
@@ -232,6 +232,7 @@ const okuyucu = new SensorOkuyucu();
 let sensorDurumu: SensorDurumu = 'kapali';
 let kalibrasyon: Kalibrasyon | null = null;
 let dogrusal = new DogrusalIvme();
+let takip: YumrukTakip | null = null;
 let hareket = 0;
 let hareketTepe = 0;
 const ornekZamanlari: number[] = [];
@@ -252,7 +253,9 @@ function sensorYaz(metin: string, tur: '' | 'tamam' | 'hata' = '') {
     sensorDurumu === 'hazir'
       ? `sensör hazır · ${kalibrasyon?.hz ?? olculenHz()} Hz`
       : sensorDurumu === 'acik'
-        ? 'kalibre edilmedi'
+        ? takip
+          ? '3 düz yumruk bekleniyor'
+          : 'kalibre edilmedi'
         : sensorDurumu === 'yok'
           ? 'sensör yok'
           : 'sensör kapalı';
@@ -260,6 +263,10 @@ function sensorYaz(metin: string, tur: '' | 'tamam' | 'hata' = '') {
 }
 
 okuyucu.dinle((o) => {
+  if (takip) {
+    const olay = takip.ekle(o);
+    if (olay) takipOlayi(olay);
+  }
   const a = dogrusal.hesapla(o);
   hareket = uzunluk(a);
   hareketTepe = Math.max(hareketTepe, hareket);
@@ -318,12 +325,62 @@ $('#kalibreDugmesi').addEventListener('click', async () => {
   }
   kalibrasyon = sonuc.kal;
   dogrusal = new DogrusalIvme(kalibrasyon.isaret === -1 ? -1 : 1);
-  sensorDurumu = 'hazir';
+  takip = new YumrukTakip(kalibrasyon);
+  sensorDurumu = 'acik';
   titret([40, 60, 40]);
   dugme.textContent = 'Yeniden kalibre et';
-  sensorYaz(`Hazır · ${kalibrasyon.hz} Hz. Sensörle yumruk atma bir sonraki aşamada geliyor.`, 'tamam');
+  sensorYaz(`Kalibre edildi · ${kalibrasyon.hz} Hz.`, 'tamam');
+  ogrenmeGoster(0);
   sensorGonder();
 });
+
+function ogrenmeGoster(sayi: number) {
+  const adim = $('#ogrenmeAdimi');
+  adim.classList.toggle('gizli', !takip || !takip.ogreniyor);
+  adim.querySelectorAll('i').forEach((n, i) => n.classList.toggle('dolu', i < sayi));
+}
+
+function takipOlayi(o: TakipOlayi) {
+  switch (o.tip) {
+    case 'ogrenme':
+      titret(40);
+      ogrenmeGoster(o.sayi);
+      break;
+    case 'ogrenildi':
+      if (kalibrasyon) kalibrasyon.eksenler = o.eksenler;
+      sensorDurumu = 'hazir';
+      titret([60, 60, 60]);
+      ogrenmeGoster(3);
+      sensorYaz(`Hazır · ${kalibrasyon?.hz ?? olculenHz()} Hz. Artık telefonu sallayarak yumruk atabilirsin; dene!`, 'tamam');
+      sensorGonder();
+      break;
+    case 'yumruk': {
+      const ad = `${solBasili ? 'SOL ' : ''}${HAREKET_ADI[o.hareket]}`;
+      algilananGoster(`${ad} · güç %${Math.round(o.guc * 100)}`, 'iyi');
+      if (faz === 'mac') {
+        baglanti?.gonder({ t: 'yumruk', hareket: o.hareket, sol: solBasili, guc: o.guc, guven: o.guven });
+        titret(25);
+      }
+      break;
+    }
+    case 'belirsiz':
+      algilananGoster('Yumruk anlaşılamadı', 'zayif');
+      break;
+  }
+}
+
+let algilananZamanlayici = 0;
+function algilananGoster(metin: string, tur: 'iyi' | 'zayif') {
+  for (const id of ['#denemeAlgilanan', '#algilananMac']) {
+    const el = $(id);
+    el.textContent = metin;
+    el.className = (id === '#algilananMac' ? 'k-algilanan ' : 'algilanan ') + tur + ' goster';
+  }
+  window.clearTimeout(algilananZamanlayici);
+  algilananZamanlayici = window.setTimeout(() => {
+    $('#algilananMac').classList.remove('goster');
+  }, 900);
+}
 
 // ---------------------------------------------------------------- Yardımcılar
 
@@ -364,7 +421,7 @@ declare global {
       faz: () => string;
       yol: () => Yol | null;
       sunucu: () => string;
-      sensor: () => { durum: SensorDurumu; kalibrasyon: Kalibrasyon | null; hareket: number };
+      sensor: () => { durum: SensorDurumu; kalibrasyon: Kalibrasyon | null; hareket: number; ogreniyor: boolean | null };
     };
   }
 }
@@ -373,5 +430,5 @@ window.__kumanda = {
   faz: () => faz,
   yol: () => baglanti?.yol() ?? null,
   sunucu: () => baglanti?.sunucu() ?? '',
-  sensor: () => ({ durum: sensorDurumu, kalibrasyon, hareket }),
+  sensor: () => ({ durum: sensorDurumu, kalibrasyon, hareket, ogreniyor: takip ? takip.ogreniyor : null }),
 };

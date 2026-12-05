@@ -185,3 +185,25 @@ describe('kayıt dosyası değerlendirme (sensör lab biçimi)', () => {
     expect(rapor.gurultuYanlis).toBe(0);
   });
 });
+
+describe('yumruk takibi (kumanda akışı)', () => {
+  it('önce 3 düz yumrukla öğrenir, sonra yumrukları türüyle bildirir', async () => {
+    const { YumrukTakip } = await import('../src/hareket/yumrukTakip');
+    const tut = TUTUSLAR[1]!;
+    const r = new Rastgele(4);
+    const u = new Uretici(tut, AYAR, r);
+    const takip = new YumrukTakip({ yukari: tut.yukari, isaret: 1, hz: 60, sallanti: 0.1, dogrusalIvmeVar: true });
+    u.sakin(500);
+    for (let i = 0; i < 3; i++) {
+      u.vurus('duz', 25, 230);
+      u.sakin(350);
+    }
+    for (const tur of ['krose', 'aparkat', 'duz'] as const) {
+      u.vurus(tur, 26, 260);
+      u.sakin(350);
+    }
+    const olaylar = u.ornekler.map((o) => takip.ekle(o)).filter((x) => x !== null);
+    expect(olaylar.map((o) => o!.tip)).toEqual(['ogrenme', 'ogrenme', 'ogrenildi', 'yumruk', 'yumruk', 'yumruk']);
+    expect(olaylar.slice(3).map((o) => (o!.tip === 'yumruk' ? o!.hareket : '?'))).toEqual(['krose', 'aparkat', 'duz']);
+  });
+});

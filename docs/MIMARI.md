@@ -47,7 +47,10 @@ tests/                  vitest testleri
 .github/workflows/      test → derleme → GitHub Pages
 ```
 
-Planlanan klasör: `src/hareket/` (4. aşama, yumruk durum makinesi ve sınıflandırıcı).
+src/hareket/dedektor.ts      vuruş bölütleme (durum makinesi)
+src/hareket/siniflandirici.ts oyuncu eksenleri, ileri öğrenme, düz/kroşe/aparkat
+src/hareket/yumrukTakip.ts   öğren → sınıflandır akışı (kumanda ve lab)
+src/hareket/kayitOynat.ts    lab kayıt dosyalarını algılamadan geçirir
 
 ## Dövüş mantığı (src/oyun/dovus.ts)
 
@@ -97,3 +100,28 @@ Planlanan klasör: `src/hareket/` (4. aşama, yumruk durum makinesi ve sınıfla
 - Kalibrasyon (gard pozisyonu, 2 sn): ortalama ivmeG → "yukarı"; deviceorientation'dan beklenen yukarı ile karşılaştırılır: benzerlik > 0.7 → işaret +1, < −0.7 → −1 (eski iOS), arası → 0 (bilinmiyor, +1 varsayılır). Ret sebepleri: < 20 örnek, |ivmeG| ortalaması 7–12.5 dışı, sallantı > 0.8 m/s², ortalama dönüş > 35 °/s.
 - "İleri" ekseni yerçekiminden bulunamaz; 4. aşamada ilk düz yumruklardan öğrenilecek.
 - Kayıt dosyası (`surum: 1`): `{ tarih, cihaz (userAgent), hz, kalibrasyon, kayitlar: [{ etiket, el, baslangic, ornekler: [[t, ax, ay, az, gx, gy, gz, ra, rb, rg], …] }] }`. `ax..az` cihaz vermiyorsa null.
+
+## Yumruk algılama (src/hareket/)
+
+```
+sensör örneği → doğrusal ivme + dönüş (°/s) + gard açısı
+   → YumrukDedektoru: hazır-değil ⇄ hazır → vuruş → bekleme
+   → Vurus { süre, tepe, itme yönü (zirveye kadar ortalama ivme), toplam dönüş, güç }
+   → (öğrenme) IleriOgrenici: 3 düz yumruk → eksenler {yukarı, ileri, yan}
+   → siniflandir(): itme · ileri / yan / yukarı, |dönüş · yukarı| (kroşe), |dönüş · yan| (aparkat) → puanlar → tür + güven
+```
+
+| Ayar | Değer | Anlamı |
+|---|---|---|
+| sakin | 3 m/s² | altı sakin sayılır |
+| sakinDonus | 90 °/s | sakinken telefon dönmemeli |
+| sakinSure | 90 ms | hazır olmak için sakinlik |
+| maksAci | 55° | gard açısından en fazla sapma |
+| basla / bitis | 5 / 3.5 m/s² | vuruş başlangıç / bitiş |
+| gucEsigi / tamGuc | 11 / 35 m/s² | en düşük zirve / güç 1.0 |
+| min/maksSure | 50 / 500 ms | vuruş süresi penceresi |
+| bekleme | 120 ms | vuruştan sonra |
+| MIN_GUVEN | 0.2 | altı "anlaşılamadı" |
+
+Değerler yapay hareketlere göre seçildi; gerçek kayıtlarla ayarlanacak (`tests/gercekKayit.test.ts`).
+Kroşede yön (sağdan sola / soldan sağa) önemsenmez; hangi elin vurduğunu SOL butonu belirler.

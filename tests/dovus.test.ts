@@ -43,10 +43,26 @@ describe('yumruk zamanlaması', () => {
 
   it('faz hesabı sınırlarda doğru', () => {
     const y = YUMRUKLAR.jab;
-    expect(yumrukFazi({ tur: 'jab', t: 0, sonuclandi: false }).faz).toBe('hazirlik');
-    expect(yumrukFazi({ tur: 'jab', t: y.hazirlik, sonuclandi: false }).faz).toBe('vurma');
-    expect(yumrukFazi({ tur: 'jab', t: y.hazirlik + y.vurma, sonuclandi: false }).faz).toBe('toparlanma');
-    expect(yumrukFazi({ tur: 'jab', t: 99999, sonuclandi: false }).u).toBe(1);
+    const a = (t: number) => ({ tur: 'jab' as const, t, sonuclandi: false, carpan: 1 });
+    expect(yumrukFazi(a(0)).faz).toBe('hazirlik');
+    expect(yumrukFazi(a(y.hazirlik)).faz).toBe('vurma');
+    expect(yumrukFazi(a(y.hazirlik + y.vurma)).faz).toBe('toparlanma');
+    expect(yumrukFazi(a(99999)).u).toBe(1);
+  });
+});
+
+describe('güç', () => {
+  it('telefondan gelen güç hasarı 0.6–1.2 kat ölçekler, klavye tam hasar verir', () => {
+    const hasar = (guc?: number) => {
+      const d = new Dovus();
+      d.yumrukAt(0, 'cross', guc);
+      adimla(d, toplamSure('cross'));
+      return MAKS_CAN - d.dovusculer[1].can;
+    };
+    expect(hasar()).toBe(YUMRUKLAR.cross.hasar);
+    expect(hasar(0)).toBeCloseTo(YUMRUKLAR.cross.hasar * 0.6);
+    expect(hasar(1)).toBeCloseTo(YUMRUKLAR.cross.hasar * 1.2);
+    expect(hasar(5)).toBeCloseTo(YUMRUKLAR.cross.hasar * 1.2); // sınırlanır
   });
 });
 

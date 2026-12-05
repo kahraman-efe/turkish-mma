@@ -13,6 +13,8 @@ export interface Aksiyon {
   t: number;
   /** Bu yumruk isabet hesabından geçti mi (bir yumruk en fazla bir kez vurur). */
   sonuclandi: boolean;
+  /** Hasar çarpanı (telefondan gelen güce göre 0.6–1.2; klavyede 1). */
+  carpan: number;
 }
 
 export interface Dovuscu {
@@ -68,11 +70,15 @@ export class Dovus {
     for (const d of this.dinleyiciler) d(o);
   }
 
-  /** Yumruk atmayı dener. Atılabildiyse true döner. */
-  yumrukAt(kose: Kose, tur: YumrukTuru): boolean {
+  /**
+   * Yumruk atmayı dener. Atılabildiyse true döner.
+   * guc (0–1, telefondan): hasar çarpanı 0.6 + 0.6 × güç. Verilmezse (klavye) çarpan 1.
+   */
+  yumrukAt(kose: Kose, tur: YumrukTuru, guc?: number): boolean {
     const d = this.dovusculer[kose];
     if (this.bitti || d.aksiyon || d.sersem > 0) return false;
-    d.aksiyon = { tur, t: 0, sonuclandi: false };
+    const carpan = guc === undefined ? 1 : 0.6 + 0.6 * Math.max(0, Math.min(1, guc));
+    d.aksiyon = { tur, t: 0, sonuclandi: false, carpan };
     d.gard = false; // yumruk atarken gard düşer
     d.istatistik.atilan++;
     this.yay({ tip: 'yumruk', kose, tur });
@@ -121,20 +127,21 @@ export class Dovus {
     const y = YUMRUKLAR[a.tur];
     const savunan = this.dovusculer[saldiran.kose === 0 ? 1 : 0];
     if (DOVUS_MESAFESI > y.menzil) return; // menzil dışı: boşa yumruk
+    const tamHasar = Math.round(y.hasar * a.carpan * 10) / 10;
     if (savunan.gard) {
-      const hasar = Math.round(y.hasar * GARD_HASAR_ORANI * 10) / 10;
+      const hasar = Math.round(tamHasar * GARD_HASAR_ORANI * 10) / 10;
       savunan.can = Math.max(0, savunan.can - hasar);
       savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: true };
       saldiran.istatistik.bloklanan++;
       this.yay({ tip: 'blok', saldiran: saldiran.kose, tur: a.tur, hasar });
     } else {
-      savunan.can = Math.max(0, savunan.can - y.hasar);
+      savunan.can = Math.max(0, savunan.can - tamHasar);
       savunan.sersem = y.sersemletme;
       savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: false };
       // Hazırlık aşamasındaki yumruk darbe yiyince iptal olur (kontra).
       if (savunan.aksiyon && !savunan.aksiyon.sonuclandi) savunan.aksiyon = null;
       saldiran.istatistik.isabet++;
-      this.yay({ tip: 'isabet', saldiran: saldiran.kose, tur: a.tur, hasar: y.hasar });
+      this.yay({ tip: 'isabet', saldiran: saldiran.kose, tur: a.tur, hasar: tamHasar });
     }
     if (savunan.can <= 0) {
       this.kazanan = saldiran.kose;

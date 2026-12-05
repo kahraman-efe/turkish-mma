@@ -2,42 +2,44 @@
 
 Son güncelleme: 2026-12-05
 
-## Şu anki aşama: 3. aşama tamamlandı (sensörlerin okunması)
+## Şu anki aşama: 4. aşama tamamlandı (sensörle yumruk) — gerçek telefonda ayarlanmadı
 
-### 3. aşamada bitenler
-- `src/sensor/okuyucu.ts`: DeviceMotion + DeviceOrientation okuma, iPhone izin akışı (`requestPermission`, dokunuş içinde), HTTPS kontrolü, "veri geliyor mu" testi (masaüstünde sensör yok uyarısı).
-- `src/sensor/kalibrasyon.ts` (saf mantık): gard pozisyonunda 2 sn sabit tutma → yerçekimi yönü ("yukarı"), örnekleme hızı, sallantı kontrolü; deviceorientation ile karşılaştırarak **iOS/Android ivme işaret farkı** tespiti ve düzeltmesi; cihaz vermiyorsa yerçekimini süzerek doğrusal ivme hesabı.
-- `src/sensor/kayit.ts`: etiketli hareket kaydı (düz/kroşe/aparkat/yumruk değil × sağ/sol), basmadan önceki 400 ms da kayda girer, en uzun 4 sn, JSON dosya biçimi (`surum: 1`, satır başına `[t, ivme xyz, ivmeG xyz, dönüş abg]`).
-- `sensor.html` — **Sensör lab**: izin, kalibrasyon, canlı grafik (x/y/z ivme + dönüş), Hz, en yüksek ivme/dönüş, KAYDET (basılı tut), kayıt sayıları, sonuncuyu sil, indir/paylaş.
-- Sensör lab bilgisayarda açılınca (dokunmatik değilse ya da sensör verisi gelmezse) sayfayı telefonda açmak için QR gösterir. Kullanıcı ilk denemede lab'ı bilgisayarda açtı ve "sensör verisi gelmiyor" uyarısı aldı (beklenen durum).
-- Kumanda: bekleme ekranında "Sensörleri aç" → "Kalibre et" (3-2-1 + 2 sn), maç ekranında hareket göstergesi; ekrana `sensor` mesajı, lobideki köşe kartında "sensör hazır · 60 Hz".
-- Testler: 43 birim testi; `araclar/sensor_lab.py` ve `araclar/kumanda_sensor.py` yapay sensör olaylarıyla uçtan uca.
+### 4. aşamada bitenler
+- `src/hareket/dedektor.ts`: vuruş bölütleme durum makinesi. HAZIR için el sakin (ivme < 3 m/s², dönüş < 90 °/s, ≥ 90 ms) ve telefon gard açısına yakın (≤ 55°) olmalı; 150 ms'den uzun ivmesiz dönüş hazır durumu bozar (cebe koyma). Vuruş: ivme > 5 başlar, < 3.5 olunca biter; süre 50–500 ms, zirve ≥ 11 m/s² şart; sonra 120 ms bekleme + yeniden sakinlik. Güç 0.3–1 (zirve 11→35 m/s²).
+- `src/hareket/siniflandirici.ts`: oyuncu eksenleri (yukarı = kalibrasyon, ileri = ilk 3 düz yumruğun itme yönü, yan = yukarı × ileri). İtme yönü ve dönüş bu eksenlere izdüşürülür; düz/kroşe/aparkat kural puanları + güven (en düşük 0.2).
+- `src/hareket/yumrukTakip.ts`: kumanda ve lab'ın ortak akışı (öğren → sınıflandır).
+- `src/hareket/kayitOynat.ts` + `tests/gercekKayit.test.ts`: `tests/kayitlar/*.json` gerçek kayıtları algılamadan geçirip doğruluk tablosu yazar (kayıt yoksa atlanır).
+- Kumanda: kalibrasyondan sonra "3 kez düz yumruk at" adımı (3 nokta), sonra telefonu sallayınca yumruk ekrana gider (`yumruk` mesajı: hareket, sol, güç, güven); algılanan yumruk büyük yazıyla gösterilir; butonlar yedek olarak duruyor.
+- Dövüş: telefondan gelen güç hasarı 0.6–1.2 kat ölçekler (klavye 1 kat).
+- Sensör lab: ileri öğrenme + canlı algılama (tür, güven, güç ve ayrıntılı özellikler). İndirilen dosya artık öğrenilen eksenleri de içerir.
+- Testler: 61 birim testi (5 tutuş × 3 cihaz senaryosunda ≥ %95 doğruluk, kaçırma yok; yürüme, sallama, cebe koyma, hafif kıpırdama, yatık telefon yumruk sayılmıyor; 250 ms arayla iki yumruk ikisi de sayılıyor). Uçtan uca: `araclar/sensorle_yumruk.py`.
 
 ### Doğrulananlar
-- Yapay sensör olaylarıyla (headless Chrome): kalibrasyon normal ve ters işaretli cihazda doğru, ~60 Hz ölçülüyor, yumruk kaydı tepe ivmeyi yakalıyor, ekran sensör durumunu gösteriyor, konsol temiz.
+- Yapay (fiziğe göre üretilmiş) hareketlerle birim testleri ve tarayıcıda uçtan uca akış.
 
-### Doğrulanmayanlar (gerçek telefon gerekiyor)
-- Gerçek iPhone ve Android'de izin akışı, örnekleme hızı, işaret tespiti.
-- Gard pozisyonunda 0.8 m/s² sallantı sınırının gerçek elde makul olup olmadığı.
-- Paylaş/indir düğmesinin iPhone'da dosyayı kaydedip kaydetmediği.
+### Doğrulanmayanlar (en önemli risk)
+- **Eşikler ve sınıflandırma kuralları gerçek el hareketiyle hiç denenmedi.** Yapay hareketler gerçek yumruğun basitleştirilmiş hâli. Gerçek kayıtlar gelince `tests/kayitlar/`'a konup ayarlanacak.
+- Gerçek telefonda gecikme (yumruktan ekrandaki tepkiye) ölçülmedi.
 
 ### Kullanıcının deneyeceği
-1. Telefonda https://kahraman-efe.github.io/turkish-mma/sensor.html aç → Sensörleri aç → Kalibre et. Çıkan Hz ve "ivme işareti" değerini not et.
-2. Telefon sağ yumruğunda, her hareketten 10'ar kayıt: Düz, Kroşe, Aparkat (sağ el), birkaç tane de "Yumruk değil" (telefonu cebe koyma, sallama, yürüme). İstersen SOL butonu senaryosu için sol el kayıtları.
-3. "Kayıtları indir" → dosyayı bana gönder (sohbete ekle). 4. aşamada yumruk tanıma bu kayıtlarla ayarlanacak ve teste dönüşecek.
+1. Telefonda Sensör lab'ı aç → Sensörleri aç → Kalibre et → 3 düz yumruk → "Canlı algılama" satırına bak: düz/kroşe/aparkat doğru çıkıyor mu?
+2. Kayıtları yap ve indir (her hareketten 10'ar, birkaç "Yumruk değil"), dosyayı gönder.
+3. Oyunda: kumandada aynı adımlar, sonra maçta telefonu sallayarak dövüş.
 
-## Sıradaki: 4. aşama — yumruk sınıflandırma
-1. Kayıtlardan "ileri" ekseninin öğrenilmesi (ilk düz yumruklar) ve dövüşçü eksenine dönüşüm.
-2. Durum makinesi: hazır → başlangıç → vuruş → toparlanma; süre penceresi, başlangıç pozisyonu şartı, bekleme süresi.
-3. Kural tabanlı sınıflandırıcı (düz/kroşe/aparkat) + güven puanı; kayıtlarla otomatik testler.
-4. Kumandada sensörle yumruk → `yumruk` mesajı (güç ve güvenle).
+## 3. aşama özeti
+- Sensör okuma, kalibrasyon (yukarı yönü, iOS/Android işaret farkı, Hz), sensör lab (grafik, kayıt, indirme), kumandada sensör izni ve hareket göstergesi.
 
 ## 2. aşama özeti
 - PeerJS + MQTT (3 sunucu yarışır) + yerel test modu; lobi, QR, köşe atama, yeniden bağlanma, izleyici yerleştirme; butonlu kumanda.
 - Gerçek internette doğrudan yol ~4 ms (aynı bilgisayar), MQTT yedek yol ~270–340 ms.
 
+## Sıradaki
+- Gerçek kayıtlarla eşik ayarı (kayıt gelince öncelik bu).
+- 7. aşama: stamina, 3 raund + dinlenme, kaçma (telefonu yana yatırma), tam blok, kombolar.
+
 ## Bilinen eksikler / fikirler
 - Dövüşçüler sabit mesafede duruyor; hareket (ileri/geri) yok.
 - Yumruk gecikme düzeltmesi (atış anına göre karar) henüz yok; telefon mesajı geldiği an işleniyor.
+- Sensörle yumrukta "SOL" butonu sadece etiket: hareketi yine telefonu tutan el yapar.
 - Kaçma, tam blok (parry), kombolar, stamina, 3 raund: sonraki aşamalar.
 - Ses yok (8. aşama).

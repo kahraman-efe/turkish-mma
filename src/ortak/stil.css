@@ -876,3 +876,57 @@ body.lab {
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+/* ---------- Kumanda: sensörle yumruk ---------- */
+.ogrenme {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(74, 222, 128, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+}
+.noktalar {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.noktalar i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #4ade80;
+}
+.noktalar i.dolu {
+  background: #4ade80;
+}
+.algilanan {
+  min-height: 1.4em;
+  margin: 0;
+  font: 900 1.3rem 'Arial Black', system-ui, sans-serif;
+  color: var(--soluk);
+}
+.algilanan.iyi {
+  color: #fff;
+}
+.algilanan.zayif {
+  color: #ff9aa6;
+  font-size: 0.95rem;
+}
+.k-algilanan {
+  height: 2.2rem;
+  text-align: center;
+  font: 900 1.4rem/2.2rem 'Arial Black', system-ui, sans-serif;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.k-algilanan.goster {
+  opacity: 1;
+  transition: none;
+}
+.k-algilanan.zayif {
+  color: #ff9aa6;
+  font-size: 1rem;
+}

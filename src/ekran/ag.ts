@@ -11,7 +11,7 @@ export type YolDurumu = Partial<Record<Yol, 'bekliyor' | 'hazir' | 'hata'>>;
 
 export interface AgOlaylari {
   lobiDegisti(): void;
-  yumruk(kose: Kose, tur: YumrukTuru): void;
+  yumruk(kose: Kose, tur: YumrukTuru, guc?: number): void;
   gard(kose: Kose, acik: boolean): void;
 }
 
@@ -108,7 +108,7 @@ export class EkranAgi {
         break;
       }
       case 'yumruk':
-        if (this.faz === 'mac' && u.kose !== null) this.olaylar.yumruk(u.kose, hareketiYumrugaCevir(m.hareket, m.sol));
+        if (this.faz === 'mac' && u.kose !== null) this.olaylar.yumruk(u.kose, hareketiYumrugaCevir(m.hareket, m.sol), m.guc);
         break;
       case 'gard':
         if (this.faz === 'mac' && u.kose !== null) this.olaylar.gard(u.kose, m.acik);

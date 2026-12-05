@@ -6,6 +6,7 @@ import { DogrusalIvme, type Kalibrasyon, type Ornek } from '../sensor/kalibrasyo
 import { SensorGrafigi } from '../sensor/grafik';
 import { ETIKETLER, KayitTutucu, type Etiket } from '../sensor/kayit';
 import { uzunluk } from '../sensor/vektor';
+import { YumrukTakip, HAREKET_ADI, type TakipOlayi } from '../hareket/yumrukTakip';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
@@ -14,6 +15,7 @@ const grafik = new SensorGrafigi($<HTMLCanvasElement>('#grafik'));
 const kayitci = new KayitTutucu();
 let dogrusal = new DogrusalIvme();
 let kalibrasyon: Kalibrasyon | null = null;
+let takip: YumrukTakip | null = null;
 let etiket: Etiket = 'duz';
 let el: 'sag' | 'sol' = 'sag';
 let tepeIvme = 0;
@@ -22,6 +24,10 @@ const isaretler: { t: number; renk: string }[] = [];
 const hzOrnekleri: number[] = [];
 
 okuyucu.dinle((o: Ornek) => {
+  if (takip) {
+    const olay = takip.ekle(o);
+    if (olay) takipOlayi(olay);
+  }
   const a = dogrusal.hesapla(o);
   const d = uzunluk(o.donus);
   grafik.ekle(o.t, a, d);
@@ -104,11 +110,45 @@ $('#kalibreDugmesi').addEventListener('click', async () => {
   }
   kalibrasyon = sonuc.kal;
   dogrusal = new DogrusalIvme(kalibrasyon.isaret === -1 ? -1 : 1);
+  takip = new YumrukTakip(kalibrasyon);
+  ogrenmeGoster(0);
+  $('#canliAlgilama').textContent = '3 düz yumruk bekleniyor…';
   const isaret = kalibrasyon.isaret === 1 ? 'normal' : kalibrasyon.isaret === -1 ? 'ters (düzeltildi)' : 'tespit edilemedi';
   durum.innerHTML = `Hazır · <b>${kalibrasyon.hz} Hz</b> · ivme işareti: ${isaret} · sallantı ${kalibrasyon.sallanti} m/s²`;
   durum.className = 'durum tamam';
   dugme.textContent = 'Yeniden kalibre et';
 });
+
+function ogrenmeGoster(sayi: number) {
+  const adim = $('#ogrenmeAdimi');
+  adim.classList.toggle('gizli', !takip || !takip.ogreniyor);
+  adim.querySelectorAll('i').forEach((n, i) => n.classList.toggle('dolu', i < sayi));
+}
+
+function takipOlayi(o: TakipOlayi) {
+  const canli = $('#canliAlgilama');
+  const ayrinti = $('#algilamaAyrinti');
+  if (o.tip === 'ogrenme') {
+    ogrenmeGoster(o.sayi);
+    return;
+  }
+  if (o.tip === 'ogrenildi') {
+    if (kalibrasyon) kalibrasyon.eksenler = o.eksenler;
+    ogrenmeGoster(3);
+    canli.textContent = 'Hazır: yumruk at!';
+    canli.className = 'algilanan iyi';
+    return;
+  }
+  const f = o.sonuc.ozellik;
+  ayrinti.textContent = `ileri ${f.ileri} · yan ${f.yan} · yukarı ${f.yukari} · dikey dönüş ${f.dikeyDonus}° · yan dönüş ${f.yanDonus}° · ${o.vurus.sure} ms · tepe ${o.vurus.tepe}`;
+  if (o.tip === 'yumruk') {
+    canli.textContent = `${HAREKET_ADI[o.hareket]} · güven %${Math.round(o.guven * 100)} · güç %${Math.round(o.guc * 100)}`;
+    canli.className = 'algilanan iyi';
+  } else {
+    canli.textContent = `Anlaşılamadı (${HAREKET_ADI[o.sonuc.hareket]}? güven %${Math.round(o.sonuc.guven * 100)})`;
+    canli.className = 'algilanan zayif';
+  }
+}
 
 // ---------------------------------------------------------------- 3. Kayıt
 

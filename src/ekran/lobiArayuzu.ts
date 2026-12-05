@@ -55,8 +55,8 @@ export function lobiCiz(ag: EkranAgi, cpuAcik: boolean) {
             : s.durum === 'yok'
               ? 'sensör yok'
               : s.durum === 'hazir'
-                ? `sensör hazır · ${s.hz} Hz`
-                : `sensör açık · ${s.hz} Hz (kalibre edilmedi)`;
+                ? `sensörle yumruk hazır · ${s.hz} Hz`
+                : `sensör açık · ${s.hz} Hz (ayar sürüyor)`;
         bilgi.innerHTML = `<span class="ping ${pingSinifi(u.rtt)}"></span>${yolYazisi(u.yol)} · ${ms} · ${sensor}`;
       }
     }

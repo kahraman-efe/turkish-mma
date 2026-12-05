@@ -31,12 +31,12 @@ with sync_playwright() as p:
     tel.click('#kalibreDugmesi'); tel.wait_for_timeout(4800)
     print('kalibrasyon:', tel.inner_text('#sensorDurumu'))
     s = tel.evaluate('window.__kumanda.sensor()')
-    assert s['durum'] == 'hazir' and s['kalibrasyon']['hz'] > 50, s
+    assert s['durum'] == 'acik' and s['ogreniyor'] is True and s['kalibrasyon']['hz'] > 50, s  # kalibre edildi, ileri öğreniliyor
     tel.screenshot(path=f'{out}-tel-sensor.png')
     ekran.bring_to_front(); ekran.wait_for_timeout(1500)
     kart = ekran.inner_text('#slot0 .bilgi')
     print('ekran köşe kartı:', kart)
-    assert 'sensör hazır' in kart, kart
+    assert 'sensör açık' in kart, kart
     ekran.click('#macBaslat'); ekran.wait_for_timeout(800)
     tel.bring_to_front()
     tel.evaluate('window.__sahte.ileri = 22'); tel.wait_for_timeout(120)
@@ -46,6 +46,6 @@ with sync_playwright() as p:
     tel.evaluate('window.__sahte.ileri = 0')
     print(f'hareket göstergesi (itme sırasında): {h:.1f} m/s²')
     assert h > 10, h
-    print('DOĞRULAMA: kalibrasyon, ekrana sensör durumu, hareket göstergesi ✓')
+    print('DOĞRULAMA: kalibrasyon, ekrana sensör durumu, hareket göstergesi ✓ (ileri öğrenme: araclar/sensorle_yumruk.py)')
     print('konsol:', hatalar or 'temiz')
     b.close()

@@ -43,11 +43,17 @@ Dikkat: arka plandaki sekmede tarayıcı animasyonu yavaşlatır; betik her bas�
 Bilgisayarda hareket sensörü yok; betikler sayfaya `DeviceMotionEvent` / `DeviceOrientationEvent` olaylarını 60 Hz'de gönderir (telefon dik, yerçekimi +y).
 
 ```bash
-python3 araclar/sensor_lab.py http://localhost:8765 /tmp/goruntu/f       # lab: kalibrasyon (normal + ters işaret), yumruk kaydı
-python3 araclar/kumanda_sensor.py http://localhost:8765 /tmp/goruntu/g   # kumanda: kalibrasyon → ekranda "sensör hazır", hareket göstergesi
+python3 araclar/sensor_lab.py http://localhost:8765 /tmp/goruntu/f        # lab: kalibrasyon (normal + ters işaret), yumruk kaydı
+python3 araclar/kumanda_sensor.py http://localhost:8765 /tmp/goruntu/g    # kumanda: kalibrasyon → ekranda sensör durumu, hareket göstergesi
+python3 araclar/sensorle_yumruk.py http://localhost:8765 /tmp/goruntu/j   # 3 düz yumrukla öğrenme → maçta sensörle kroşe ve SOL+aparkat ekrana ulaşır
 ```
 
-`tests/sensor.test.ts`: duruştan yukarı yönü, kalibrasyon (işaret tespiti, sallantı reddi), doğrusal ivme, kayıt tutucu (ön tampon, en uzun süre, dosya biçimi).
+Not: `sensorle_yumruk.py` arka plan sekmesi yavaşlatmasını kapatan Chrome ayarlarıyla açılır; ekran yazılımsal grafikte yavaş olduğu için iki yumruk arasında `__mma.adim()` ile ilerletilir.
+
+Birim testleri:
+- `tests/sensor.test.ts`: duruştan yukarı yönü, kalibrasyon (işaret tespiti, sallantı reddi), doğrusal ivme, kayıt tutucu (ön tampon, en uzun süre, dosya biçimi).
+- `tests/hareket.test.ts`: `tests/yardimci/yapayHareket.ts` üreticisiyle 5 tutuş × 3 cihaz senaryosu (60/100 Hz, cihaz doğrusal ivme veriyor/vermiyor, ters işaret); doğruluk ≥ %95 ve kaçırma yok; yanlış pozitifler (yürüme, sallama, cebe koyma, hafif kıpırdama, yatık telefon); ardışık yumruklar; lab biçimindeki kayıt dosyasının değerlendirilmesi.
+- `tests/gercekKayit.test.ts`: `tests/kayitlar/*.json` (sensör lab'dan indirilen gerçek kayıtlar) varsa her dosya için doğruluk tablosu yazar.
 
 ## Bağlantı yolunu zorlamak
 

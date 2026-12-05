@@ -51,7 +51,7 @@ export function dosyayiDegerlendir(dosya: KayitDosyasi): KayitRaporu {
   const tablo: KayitRaporu['tablo'] = {};
   if (!kal) return { eksenOgrenildi: false, tablo, dogruluk: 0, yumrukSayisi: 0, gurultuYanlis: 0 };
   // İleri yön: önce kalibrasyonda kaydedilmişse o, yoksa sağ el düz yumruklarından öğren.
-  let eksen: Eksenler | null = (kal as { eksenler?: Eksenler }).eksenler ?? null;
+  let eksen: Eksenler | null = kal.eksenler ?? null;
   if (!eksen) {
     const og = new IleriOgrenici(kal.yukari, 3);
     for (const k of dosya.kayitlar.filter((x) => x.etiket === 'duz')) {
