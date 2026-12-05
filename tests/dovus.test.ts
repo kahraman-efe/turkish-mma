@@ -72,6 +72,7 @@ describe('gard ve sersemleme', () => {
     const olaylar: Olay[] = [];
     d.dinle((o) => olaylar.push(o));
     d.gardAyarla(1, true);
+    adimla(d, 500); // tam blok penceresi geçsin
     d.yumrukAt(0, 'sagKrose');
     adimla(d, toplamSure('sagKrose'));
     expect(d.dovusculer[1].can).toBeCloseTo(MAKS_CAN - YUMRUKLAR.sagKrose.hasar * GARD_HASAR_ORANI);
@@ -134,9 +135,10 @@ describe('nakavt', () => {
     d.yumrukAt(0, 'jab');
     adimla(d, toplamSure('jab') + 10);
     d.gardAyarla(1, true);
+    adimla(d, 500);
     d.yumrukAt(0, 'jab');
     adimla(d, toplamSure('jab') + 10);
-    expect(d.dovusculer[0].istatistik).toEqual({ atilan: 2, isabet: 1, bloklanan: 1 });
+    expect(d.dovusculer[0].istatistik).toMatchObject({ atilan: 2, isabet: 1, bloklanan: 1, hasar: YUMRUKLAR.jab.hasar * (1 + GARD_HASAR_ORANI) });
   });
 });
 

@@ -25,7 +25,9 @@ export class Cpu {
     this.bekleme -= dt;
     if (this.bekleme > 0 || ben.aksiyon || ben.sersem > 0) return;
     const r = this.rastgele();
-    if (r < 0.25) {
+    if (r < 0.12) {
+      this.dovus.kac(this.kose, this.rastgele() < 0.5 ? 'sol' : 'sag');
+    } else if (r < 0.32) {
       this.dovus.gardAyarla(this.kose, true);
       this.gardSuresi = 500 + this.rastgele() * 700;
     } else {
