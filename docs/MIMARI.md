@@ -24,6 +24,7 @@ kumanda.html            telefon kumandası (2. aşamada dolacak)
 src/oyun/yumruklar.ts   yumruk türleri, zamanlama, hasar, menzil
 src/oyun/dovus.ts       Dovus sınıfı: saf dövüş mantığı, olaylar (yumruk, isabet, blok, nakavt)
 src/oyun/kombolar.ts    kombo listesi ve tanıma
+src/oyun/karakterler.ts 6 karakter: özellikler, görünüş, 1–5 puanlar
 src/oyun/cpu.ts         basit bilgisayar rakibi (test için; ara sıra kaçar)
 src/cizim/arena.ts      oktagon, kafes, ışıklar, seyirci
 src/cizim/dovuscu3d.ts  kodla üretilen çizgi film dövüşçü, IK kollar, yumruk yörüngeleri, tepkiler
@@ -89,12 +90,13 @@ Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarp
 | Telefon → Ekran | `yumruk` | hareket (duz/krose/aparkat), sol |
 | Telefon → Ekran | `gard` | acik |
 | Telefon → Ekran | `kac` | yon (sol/sag) |
+| Telefon → Ekran | `karakter` | id (her yeni yolda ve seçim değişince) |
 | Telefon → Ekran | `pong` | z (ping'in zamanı) |
 | Telefon → Ekran | `sensor` | durum (kapali/acik/hazir/yok), hz |
 | Ekran → Telefon | `hosgeldin` | kose (0/1/null), ad, oda |
 | Ekran → Telefon | `faz` | lobi / mac / sonuc |
 | Ekran → Telefon | `ping` | z, gecikme (ekranın ölçtüğü ms) |
-| Ekran → Telefon | `durum` | can, rakipCan, rakipAd, stamina, raund, raundFazi, kalan sn (200 ms'de bir) |
+| Ekran → Telefon | `durum` | can %, rakipCan %, rakipAd, stamina %, raund, raundFazi, kalan sn (200 ms'de bir) |
 | Ekran → Telefon | `bildirim` | metin, iyi (kombo, tam blok, kaçtın…) |
 | Ekran → Telefon | `darbe` | aldin, bloklandi |
 | Ekran → Telefon | `sonuc` | kazandin, berabere, sebep |

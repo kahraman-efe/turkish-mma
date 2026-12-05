@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { yumrukFazi, KACIS_SURESI, type Dovus, type Kose } from '../oyun/dovus';
 import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
 import { toonMalzeme } from './malzeme';
+import { KARAKTERLER, type KarakterId } from '../oyun/karakterler';
 
 // Dövüşçünün yerel ekseni: +z ileri (rakibe doğru), +x dövüşçünün solu, +y yukarı. Orijin ayakların ortası.
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -17,16 +18,8 @@ const OMUZ_X = 0.23;
 const OMUZ_Y = 0.39; // gövde pivotuna (bel) göre
 const BEL_Y = 1.0;
 
-export interface Gorunum {
-  ten: number;
-  renk: number;
-  sac: number;
-}
-
-export const GORUNUMLER: Record<Kose, Gorunum> = {
-  0: { ten: 0xf0c29a, renk: 0xd7263d, sac: 0x2b1b12 },
-  1: { ten: 0xc98d62, renk: 0x1f6fe5, sac: 0x111111 },
-};
+/** Köşe rengi: eldivenler, kemer ve dişlik bu renkte (karakter ne olursa olsun köşe belli olsun). */
+export const KOSE_RENGI: Record<Kose, number> = { 0: 0xd7263d, 1: 0x1f6fe5 };
 
 // --- Poz tanımları (dövüşçü yerel uzayında, metre) ---
 
@@ -153,12 +146,16 @@ export class Dovuscu3D {
   private readonly tenRengi: THREE.Color;
   private static readonly MORARTI = new THREE.Color(0xd2524a);
 
-  constructor(readonly kose: Kose) {
-    const g = GORUNUMLER[kose];
+  constructor(
+    readonly kose: Kose,
+    readonly karakterId: KarakterId = 'dengeli',
+  ) {
+    const g = KARAKTERLER[karakterId].gorunum;
     const ten = toonMalzeme(g.ten);
     this.tenRengi = new THREE.Color(g.ten);
     this.yuzMalzeme = ten.clone(); // yüz darbe aldıkça kızarır (gövdeyi etkilemez)
-    const renk = toonMalzeme(g.renk);
+    const renk = toonMalzeme(KOSE_RENGI[kose]);
+    const sortMalzeme = toonMalzeme(g.sort);
     const beyaz = toonMalzeme(0xf2f2f2);
     const koyu = toonMalzeme(0x1a1a1a);
     const sac = toonMalzeme(g.sac);
@@ -183,18 +180,18 @@ export class Dovuscu3D {
     bacak(v(-0.1, 0.95, -0.02), v(-0.15, 0.5, -0.06), v(-0.18, 0.07, -0.2));
 
     // Şort ve kemer
-    const sort = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.26, 20), renk);
+    const sort = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.26, 20), sortMalzeme);
     sort.position.set(0, 0.9, 0);
-    sort.scale.z = 0.8;
+    sort.scale.set(g.iri, 1, 0.8 * g.iri);
     sort.castShadow = true;
-    const kemer = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 20), beyaz);
+    const kemer = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 20), renk);
     kemer.position.set(0, 1.03, 0);
-    kemer.scale.z = 0.8;
+    kemer.scale.set(g.iri, 1, 0.8 * g.iri);
     this.dusme.add(sort, kemer);
 
     // Gövde (bel pivotunun üstünde)
     const govdeMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.3, 6, 16), ten);
-    govdeMesh.scale.set(1.3, 1, 0.82);
+    govdeMesh.scale.set(1.3 * g.iri, 1, 0.82 * g.iri);
     govdeMesh.position.y = 0.22;
     govdeMesh.castShadow = true;
     const boyun = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), ten);
@@ -206,9 +203,44 @@ export class Dovuscu3D {
     const kafaTop = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 18), this.yuzMalzeme);
     kafaTop.scale.set(1, 1.1, 1.02);
     kafaTop.castShadow = true;
-    const sacMesh = new THREE.Mesh(new THREE.SphereGeometry(0.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), sac);
-    sacMesh.position.y = 0.025;
-    sacMesh.rotation.x = -0.25;
+    // Saç stili
+    const sacParcalari: THREE.Object3D[] = [];
+    if (g.sacStili === 'kisa' || g.sacStili === 'atkuyrugu') {
+      const kapak = new THREE.Mesh(new THREE.SphereGeometry(0.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), sac);
+      kapak.position.y = 0.025;
+      kapak.rotation.x = -0.25;
+      sacParcalari.push(kapak);
+    }
+    if (g.sacStili === 'atkuyrugu') {
+      const kuyruk = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.16, 4, 8), sac);
+      kuyruk.position.set(0, 0.02, -0.17);
+      kuyruk.rotation.x = 0.5;
+      const toka = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 6, 12), renk);
+      toka.position.set(0, 0.075, -0.15);
+      toka.rotation.x = 1.2;
+      sacParcalari.push(kuyruk, toka);
+    }
+    if (g.sacStili === 'mohikan') {
+      const serit = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.28), sac);
+      serit.position.set(0, 0.18, -0.01);
+      serit.rotation.x = -0.15;
+      sacParcalari.push(serit);
+    }
+    if (g.sacStili === 'kivircik') {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const yay = i % 2 === 0 ? 0.11 : 0.07;
+        const top = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), sac);
+        top.position.set(Math.cos(a) * yay, 0.13 + (i % 3) * 0.012, Math.sin(a) * yay - 0.02);
+        sacParcalari.push(top);
+      }
+    }
+    if (g.sakal) {
+      const sakal = new THREE.Mesh(new THREE.SphereGeometry(0.152, 20, 10, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), sac);
+      sakal.scale.set(1.02, 1.12, 1.04);
+      sakal.position.z = 0.012;
+      sacParcalari.push(sakal);
+    }
     const goz = (x: number) => {
       const ak = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), beyaz);
       ak.position.set(x, 0.025, 0.128);
@@ -226,7 +258,7 @@ export class Dovuscu3D {
     burun.position.set(0, -0.01, 0.158);
     const disLik = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.02), renk);
     disLik.position.set(0, -0.075, 0.138);
-    this.kafa.add(kafaTop, sacMesh, burun, disLik);
+    this.kafa.add(kafaTop, ...sacParcalari, burun, disLik);
     this.govde.add(this.kafa);
 
     this.kollar = {

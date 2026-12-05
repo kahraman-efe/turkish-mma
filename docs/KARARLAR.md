@@ -27,3 +27,12 @@ Ek kurallar:
 | Tam blok | Gard yumruktan ≤ 200 ms önce alınırsa: hasar yok, saldırgan 450 ms sersem |
 | Kaçış | Telefonu ≥ 28° yana yatırma (yedek: butonlar); 400 ms, korunma 50–330 ms |
 | Kombolar | 1-2, Çifte jab, 1-2-3, Kroşe ikilisi, Aparkat-kroşe, Cross-kroşe (%30–50 ek hasar) |
+
+## 2026-12-05 — Karakter seçimi
+
+| Konu | Karar |
+|---|---|
+| Fark | Görünüş + dövüş özellikleri (güç, hız, can, stamina, kombo, sersemleme) |
+| Sayı | 6 karakter |
+| Seçim yeri | Telefonda; telefonu olmayan köşe için ekranda ◀ ▶ |
+| Gerçek dövüşçüler | Kullanıcı gerçek isimler (ör. ünlü UFC dövüşçüleri) istedi. Gerçek kişilerin adı ve görünüşü izin/lisans gerektirir ve site herkese açık; bu yüzden kullanılmadı. Karakterler kurgusal, tipleri gerçek dövüş stillerinden esinli. |

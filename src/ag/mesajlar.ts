@@ -1,6 +1,7 @@
 // Telefon ile ekran arasındaki mesajlar. Hepsi küçük JSON nesneleri.
 import type { Kose } from '../oyun/dovus';
 import type { Hareket } from '../oyun/kontrol';
+import { karakterMi, type KarakterId } from '../oyun/karakterler';
 
 /** Telefonun gördüğü yumruk hareketi (Hareket). Hangi elin vurduğu SOL butonundan gelir. */
 export type { Hareket };
@@ -10,6 +11,7 @@ export type TelefondanMesaj =
   | { t: 'yumruk'; hareket: Hareket; sol: boolean; guc?: number; guven?: number }
   | { t: 'gard'; acik: boolean }
   | { t: 'kac'; yon: 'sol' | 'sag' }
+  | { t: 'karakter'; id: KarakterId }
   | { t: 'pong'; z: number }
   | { t: 'sensor'; durum: SensorDurumu; hz: number };
 
@@ -51,6 +53,8 @@ export function telefonMesajiMi(x: unknown): x is TelefondanMesaj {
       return typeof m.acik === 'boolean';
     case 'kac':
       return m.yon === 'sol' || m.yon === 'sag';
+    case 'karakter':
+      return karakterMi(m.id);
     case 'pong':
       return typeof m.z === 'number';
     case 'sensor':

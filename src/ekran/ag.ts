@@ -117,6 +117,10 @@ export class EkranAgi {
       case 'kac':
         if (this.faz === 'mac' && u.kose !== null) this.olaylar.kac(u.kose, m.yon);
         break;
+      case 'karakter':
+        u.karakter = m.id;
+        this.olaylar.lobiDegisti();
+        break;
       case 'sensor':
         u.sensor = { durum: m.durum, hz: Math.round(m.hz) };
         this.olaylar.lobiDegisti();
@@ -165,10 +169,11 @@ export class EkranAgi {
       const rakip = dovus.dovusculer[u.kose === 0 ? 1 : 0];
       this.gonder(u, {
         t: 'durum',
-        can: Math.ceil(ben.can),
-        rakipCan: Math.ceil(rakip.can),
+        // Telefona yüzde olarak gider (karakterlerin en yüksek canı farklı).
+        can: Math.ceil((ben.can / ben.karakter.maksCan) * 100),
+        rakipCan: Math.ceil((rakip.can / rakip.karakter.maksCan) * 100),
         rakipAd: rakip.ad,
-        stamina: Math.round(ben.stamina),
+        stamina: Math.round((ben.stamina / ben.karakter.maksStamina) * 100),
         raund: dovus.raund,
         raundFazi: dovus.bitti ? 'bitti' : dovus.raundFazi,
         kalan: Math.max(0, Math.ceil(dovus.kalan / 1000)),

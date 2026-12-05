@@ -5,6 +5,7 @@ import { ekranMesajiMi, isimTemizle, type Hareket, type SensorDurumu } from '../
 import { SensorOkuyucu, izinIste, izinMesaji } from '../sensor/okuyucu';
 import { DogrusalIvme, type Kalibrasyon } from '../sensor/kalibrasyon';
 import { YumrukTakip, HAREKET_ADI, type TakipOlayi } from '../hareket/yumrukTakip';
+import { KARAKTERLER, KARAKTER_SIRASI, karakterMi, puanlar, type KarakterId } from '../oyun/karakterler';
 import { uzunluk } from '../sensor/vektor';
 import { odaKoduGecerliMi } from '../ag/lobi';
 import type { Kose } from '../oyun/dovus';
@@ -88,6 +89,7 @@ function baglan() {
     {
       yolAcildi: (yol) => {
         baglanti?.gonder({ t: 'merhaba', cid, ad });
+        baglanti?.gonder({ t: 'karakter', id: karakter });
         sensorGonder();
         baglantiYaz(yol);
       },
@@ -259,6 +261,48 @@ basiliTut(
 );
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------------------------------------------------------------- Karakter seçimi
+
+let karakter: KarakterId = 'dengeli';
+try {
+  const kayitli = localStorage.getItem('tmma.karakter');
+  if (karakterMi(kayitli)) karakter = kayitli;
+} catch {
+  /* gizli mod */
+}
+
+const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+function karakterleriCiz() {
+  const liste = $('#karakterListesi');
+  liste.innerHTML = KARAKTER_SIRASI.map((id) => {
+    const k = KARAKTERLER[id];
+    const p = puanlar(k);
+    const cubuk = (ad: string, n: number) =>
+      `<div class="puan"><span>${ad}</span><i>${'<b></b>'.repeat(n)}${'<b class="bos"></b>'.repeat(5 - n)}</i></div>`;
+    return `<button class="karakter-kart${id === karakter ? ' secili' : ''}" data-id="${id}">
+      <div class="avatar" style="background:${hex(k.gorunum.ten)}"><span style="background:${hex(k.gorunum.sac)}" class="sac ${k.gorunum.sacStili}"></span>${
+        k.gorunum.sakal ? `<span class="sakal" style="background:${hex(k.gorunum.sac)}"></span>` : ''
+      }</div>
+      <div class="kart-yazi"><b>${k.ad}</b><small>${k.tip}</small>
+      ${cubuk('Güç', p.guc)}${cubuk('Hız', p.hiz)}${cubuk('Dayanıklılık', p.dayaniklilik)}${cubuk('Nefes', p.nefes)}</div>
+    </button>`;
+  }).join('');
+  for (const b of liste.querySelectorAll<HTMLButtonElement>('.karakter-kart')) {
+    b.addEventListener('click', () => {
+      karakter = b.dataset.id as KarakterId;
+      try {
+        localStorage.setItem('tmma.karakter', karakter);
+      } catch {
+        /* gizli mod */
+      }
+      baglanti?.gonder({ t: 'karakter', id: karakter });
+      titret(20);
+      karakterleriCiz();
+    });
+  }
+}
+karakterleriCiz();
 
 // ---------------------------------------------------------------- Sensörler
 

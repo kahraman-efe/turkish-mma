@@ -2,6 +2,7 @@
 import qrcode from 'qrcode-generator';
 import type { EkranAgi } from './ag';
 import type { Kose } from '../oyun/dovus';
+import { KARAKTERLER, type KarakterId } from '../oyun/karakterler';
 
 const panel = () => document.querySelector<HTMLElement>('#lobi')!;
 let sonQrAdresi = '';
@@ -17,7 +18,7 @@ function pingSinifi(rtt: number | null): string {
   return 'kotu';
 }
 
-export function lobiCiz(ag: EkranAgi, cpuAcik: boolean) {
+export function lobiCiz(ag: EkranAgi, cpuAcik: boolean, karakterler: [KarakterId, KarakterId]) {
   const kok = panel();
   kok.querySelector<HTMLElement>('#odaKodu')!.textContent = ag.kod;
   const adres = ag.kumandaAdresi();
@@ -37,6 +38,12 @@ export function lobiCiz(ag: EkranAgi, cpuAcik: boolean) {
     const u = ag.lobi.koseSahibi(k);
     const ad = kart.querySelector<HTMLElement>('.ad')!;
     const bilgi = kart.querySelector<HTMLElement>('.bilgi')!;
+    // Karakter: telefon varsa telefondan seçilir; yoksa ekrandaki ◀ ▶ ile.
+    const k_ = KARAKTERLER[karakterler[k]];
+    const sec = kart.querySelector<HTMLElement>('.karakter-sec')!;
+    sec.querySelector<HTMLElement>('.karakter-adi')!.innerHTML = `${k_.ad} <small>${k_.tip}</small>`;
+    sec.classList.toggle('telefonda', !!u);
+    sec.title = u ? 'Karakteri oyuncu telefonundan seçiyor' : '';
     kart.classList.toggle('dolu', !!u && u.bagli);
     kart.classList.toggle('kopuk', !!u && !u.bagli);
     if (!u) {

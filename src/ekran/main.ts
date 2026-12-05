@@ -3,7 +3,7 @@
 
 import '../ortak/stil.css';
 import * as THREE from 'three';
-import { Dovus, MAKS_CAN, MAKS_STAMINA, DOVUS_MESAFESI, type Kose, type Olay, type Yon } from '../oyun/dovus';
+import { Dovus, DOVUS_MESAFESI, type Kose, type Olay, type Yon } from '../oyun/dovus';
 import { Cpu } from '../oyun/cpu';
 import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
 import { arenaOlustur } from '../cizim/arena';
@@ -12,6 +12,7 @@ import { Efektler } from '../cizim/efektler';
 import { EkranAgi, type Faz } from './ag';
 import { lobiCiz } from './lobiArayuzu';
 import { SesMotoru } from '../ses/ses';
+import { KARAKTER_SIRASI, type KarakterId } from '../oyun/karakterler';
 
 // --- Sahne ---
 const tuval = document.querySelector<HTMLCanvasElement>('#sahne')!;
@@ -31,12 +32,27 @@ const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
 const arena = arenaOlustur(sahne);
 const efektler = new Efektler(sahne);
 
-const dovusculer3d: [Dovuscu3D, Dovuscu3D] = [new Dovuscu3D(0), new Dovuscu3D(1)];
-dovusculer3d[0].kok.position.set(-DOVUS_MESAFESI / 2, 0, 0);
-dovusculer3d[0].kok.rotation.y = Math.PI / 2;
-dovusculer3d[1].kok.position.set(DOVUS_MESAFESI / 2, 0, 0);
-dovusculer3d[1].kok.rotation.y = -Math.PI / 2;
-for (const d of dovusculer3d) sahne.add(d.kok);
+// Telefonu olmayan köşeler için ekranda seçilen karakterler (klavye / bilgisayar rakibi).
+const ekranSecimi: [KarakterId, KarakterId] = ['dengeli', 'agir'];
+const dovusculer3d: [Dovuscu3D, Dovuscu3D] = [new Dovuscu3D(0, ekranSecimi[0]), new Dovuscu3D(1, ekranSecimi[1])];
+function dovusculeriYerlestir() {
+  dovusculer3d[0].kok.position.set(-DOVUS_MESAFESI / 2, 0, 0);
+  dovusculer3d[0].kok.rotation.y = Math.PI / 2;
+  dovusculer3d[1].kok.position.set(DOVUS_MESAFESI / 2, 0, 0);
+  dovusculer3d[1].kok.rotation.y = -Math.PI / 2;
+  for (const d of dovusculer3d) sahne.add(d.kok);
+}
+dovusculeriYerlestir();
+
+/** Seçili karakterler değiştiyse 3D dövüşçüleri yeniden kurar. */
+function dovusculeriGuncelle(karakterler: [KarakterId, KarakterId]) {
+  for (const k of [0, 1] as const) {
+    if (dovusculer3d[k].karakterId === karakterler[k]) continue;
+    sahne.remove(dovusculer3d[k].kok);
+    dovusculer3d[k] = new Dovuscu3D(k, karakterler[k]);
+  }
+  dovusculeriYerlestir();
+}
 
 function boyutla() {
   const w = window.innerWidth;
@@ -78,7 +94,10 @@ let arayuzHazir = false; // ağ olayları arayüz kurulmadan gelebilir
 const ag = new EkranAgi({
   lobiDegisti: () => {
     if (!arayuzHazir) return;
-    if (faz === 'lobi') lobiCiz(ag, cpuAcik);
+    if (faz === 'lobi') {
+      dovusculeriGuncelle(secilenKarakterler());
+      lobiCiz(ag, cpuAcik, secilenKarakterler());
+    }
     hudGuncelle();
   },
   yumruk: (kose, tur, guc) => dovus.yumrukAt(kose, tur, guc),
@@ -86,6 +105,21 @@ const ag = new EkranAgi({
   kac: (kose, yon) => dovus.kac(kose, yon),
 });
 const lobiPaneli = document.querySelector<HTMLElement>('#lobi')!;
+
+function secilenKarakterler(): [KarakterId, KarakterId] {
+  return [ag.lobi.koseSahibi(0)?.karakter ?? ekranSecimi[0], ag.lobi.koseSahibi(1)?.karakter ?? ekranSecimi[1]];
+}
+
+for (const b of document.querySelectorAll<HTMLButtonElement>('.karakter-sec button')) {
+  b.addEventListener('click', () => {
+    const k = Number(b.dataset.kose) as Kose;
+    if (ag.lobi.koseSahibi(k)) return; // telefondaki oyuncu kendi seçer
+    const i = KARAKTER_SIRASI.indexOf(ekranSecimi[k]);
+    ekranSecimi[k] = KARAKTER_SIRASI[(i + Number(b.dataset.yon) + KARAKTER_SIRASI.length) % KARAKTER_SIRASI.length]!;
+    dovusculeriGuncelle(secilenKarakterler());
+    lobiCiz(ag, cpuAcik, secilenKarakterler());
+  });
+}
 
 function telefonuVar(kose: Kose): boolean {
   return !!ag.lobi.koseSahibi(kose);
@@ -99,7 +133,9 @@ function yeniMac() {
   olayAboneligi();
   const ad0 = ag.lobi.koseSahibi(0)?.ad ?? 'Kırmızı';
   const ad1 = ag.lobi.koseSahibi(1)?.ad ?? (cpuAcik ? 'Bilgisayar' : 'Mavi');
-  dovus = new Dovus([ad0, ad1]);
+  const karakterler = secilenKarakterler();
+  dovusculeriGuncelle(karakterler);
+  dovus = new Dovus([ad0, ad1], {}, karakterler);
   cpuKur();
   olayAboneligi = dovus.dinle(olayIsle);
   for (const d of dovusculer3d) d.sifirla();
@@ -128,7 +164,7 @@ function lobiyeDon() {
   faz = 'lobi';
   ag.fazAyarla('lobi');
   lobiPaneli.classList.remove('gizli');
-  lobiCiz(ag, cpuAcik);
+  lobiCiz(ag, cpuAcik, secilenKarakterler());
   hudGuncelle();
 }
 
@@ -136,7 +172,7 @@ document.querySelector('#macBaslat')!.addEventListener('click', () => yeniMac())
 document.querySelector('#klavyeyleOyna')!.addEventListener('click', () => yeniMac());
 window.setInterval(() => {
   ag.saniyelik();
-  if (faz === 'lobi') lobiCiz(ag, cpuAcik);
+  if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler());
   else hudGuncelle();
 }, 1000);
 window.setInterval(() => {
@@ -273,7 +309,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyC') {
     cpuAcik = !cpuAcik;
-    if (faz === 'lobi') lobiCiz(ag, cpuAcik);
+    if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler());
     else {
       cpuKur();
       if (!cpu) dovus.gardAyarla(1, false);
@@ -330,7 +366,7 @@ let sonSaatYazisi = '';
 /** Her karede: raund saati, stamina çubukları, dinlenme sayacı. */
 function canliHud() {
   dovus.dovusculer.forEach((d, i) => {
-    staminaCubuklari[i]!.style.width = `${(d.stamina / MAKS_STAMINA) * 100}%`;
+    staminaCubuklari[i]!.style.width = `${(d.stamina / d.karakter.maksStamina) * 100}%`;
     staminaCubuklari[i]!.classList.toggle('yorgun', d.stamina < 30);
   });
   let yazi: string;
@@ -359,7 +395,7 @@ function mesajGoster(yazi: string, sure: number) {
 
 function hudGuncelle() {
   dovus.dovusculer.forEach((d, i) => {
-    canCubuklari[i]!.style.width = `${(d.can / MAKS_CAN) * 100}%`;
+    canCubuklari[i]!.style.width = `${(d.can / d.karakter.maksCan) * 100}%`;
     canYazilari[i]!.textContent = String(Math.ceil(d.can));
   });
   isimler.forEach((el, i) => (el.textContent = dovus.dovusculer[i as Kose].ad.toLocaleUpperCase('tr')));
@@ -514,7 +550,7 @@ function kare(simdi: number) {
 
 olayAboneligi = dovus.dinle(olayIsle);
 arayuzHazir = true;
-lobiCiz(ag, cpuAcik);
+lobiCiz(ag, cpuAcik, secilenKarakterler());
 hudGuncelle();
 requestAnimationFrame(kare);
 

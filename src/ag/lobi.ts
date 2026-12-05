@@ -1,6 +1,7 @@
 // Lobi: telefonları köşelere atar. Saf mantık (ağdan bağımsız), testlerle sınanır.
 import type { Kose } from '../oyun/dovus';
 import type { SensorDurumu } from './mesajlar';
+import type { KarakterId } from '../oyun/karakterler';
 
 export interface Uye {
   cid: string;
@@ -12,6 +13,7 @@ export interface Uye {
   yol: string; // 'p2p' | 'mqtt' | 'yerel'
   sonSes: number; // son mesaj zamanı (ms)
   sensor: { durum: SensorDurumu; hz: number } | null;
+  karakter: KarakterId;
 }
 
 export class Lobi {
@@ -28,7 +30,7 @@ export class Lobi {
       if (u.kose === null) u.kose = this.bosKose();
       return u;
     }
-    u = { cid, ad, kose: this.bosKose(), bagli: true, rtt: null, yol, sonSes: simdi, sensor: null };
+    u = { cid, ad, kose: this.bosKose(), bagli: true, rtt: null, yol, sonSes: simdi, sensor: null, karakter: 'dengeli' };
     this.uyeler.set(cid, u);
     return u;
   }

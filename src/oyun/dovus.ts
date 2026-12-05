@@ -3,6 +3,7 @@
 
 import { YUMRUKLAR, toplamSure, type YumrukTuru } from './yumruklar';
 import { komboBul, type Kombo } from './kombolar';
+import { KARAKTERLER, type Karakter, type KarakterId } from './karakterler';
 
 export type Kose = 0 | 1; // 0 = Kırmızı, 1 = Mavi
 
@@ -47,6 +48,7 @@ export interface Istatistik {
 export interface Dovuscu {
   kose: Kose;
   ad: string;
+  karakter: Karakter;
   can: number;
   stamina: number;
   gard: boolean;
@@ -132,10 +134,14 @@ export class Dovus {
   sonuc: MacSonucu | null = null;
   private dinleyiciler: ((o: Olay) => void)[] = [];
 
-  constructor(adlar: [string, string] = ['Kırmızı', 'Mavi'], ayar: Partial<MacAyari> = {}) {
+  constructor(
+    adlar: [string, string] = ['Kırmızı', 'Mavi'],
+    ayar: Partial<MacAyari> = {},
+    karakterler: [KarakterId, KarakterId] = ['dengeli', 'dengeli'],
+  ) {
     this.ayar = { ...VARSAYILAN_MAC, ...ayar };
     this.kalan = this.ayar.raundSuresi;
-    this.dovusculer = [yeniDovuscu(0, adlar[0]), yeniDovuscu(1, adlar[1])];
+    this.dovusculer = [yeniDovuscu(0, adlar[0], KARAKTERLER[karakterler[0]]), yeniDovuscu(1, adlar[1], KARAKTERLER[karakterler[1]])];
   }
 
   get bitti(): boolean {
@@ -210,7 +216,7 @@ export class Dovus {
     for (const d of this.dovusculer) {
       if (d.sersem > 0) d.sersem = Math.max(0, d.sersem - dt);
       if (d.kacisBekleme > 0) d.kacisBekleme = Math.max(0, d.kacisBekleme - dt);
-      if (d.aksiyon) d.aksiyon.t += dt;
+      if (d.aksiyon) d.aksiyon.t += dt * d.karakter.hiz; // hızlı karakterin yumruğu daha çabuk ilerler
       if (d.kacis) {
         d.kacis.t += dt;
         if (d.kacis.t >= KACIS_SURESI) {
@@ -239,8 +245,8 @@ export class Dovus {
 
     // Stamina
     for (const d of this.dovusculer) {
-      const hiz = d.aksiyon || d.kacis ? 0 : d.gard ? STAMINA_GARDDA : STAMINA_YENILENME;
-      d.stamina = Math.max(0, Math.min(MAKS_STAMINA, d.stamina + (hiz * dt) / 1000));
+      const hiz = d.aksiyon || d.kacis ? 0 : d.gard ? STAMINA_GARDDA : STAMINA_YENILENME * d.karakter.staminaYenilenme;
+      d.stamina = Math.max(0, Math.min(d.karakter.maksStamina, d.stamina + (hiz * dt) / 1000));
     }
 
     // İsabetler: vurma dilimine giren yumruklar sonuçlandırılır.
@@ -287,8 +293,8 @@ export class Dovus {
     this.raundFazi = 'dinlenme';
     this.kalan = this.ayar.dinlenme;
     for (const d of this.dovusculer) {
-      d.stamina = MAKS_STAMINA;
-      d.can = Math.min(MAKS_CAN, d.can + this.ayar.dinlenmeCan);
+      d.stamina = d.karakter.maksStamina;
+      d.can = Math.min(d.karakter.maksCan, d.can + this.ayar.dinlenmeCan);
     }
   }
 
@@ -306,15 +312,15 @@ export class Dovus {
       return;
     }
 
-    const bonus = a.kombo?.bonus ?? 0;
-    const tamHasar = Math.round(y.hasar * a.carpan * (1 + bonus) * 10) / 10;
+    const bonus = (a.kombo?.bonus ?? 0) * saldiran.karakter.kombo;
+    const tamHasar = Math.round(y.hasar * a.carpan * saldiran.karakter.guc * (1 + bonus) * 10) / 10;
     if (savunan.gard) {
       if (this.zaman - savunan.gardZamani <= TAM_BLOK_PENCERESI) {
         // Tam blok: hasar yok, saldırgan sersemler.
         savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: true };
         savunan.istatistik.tamBlok++;
         saldiran.istatistik.bloklanan++;
-        saldiran.sersem = TAM_BLOK_SERSEMLETME;
+        saldiran.sersem = TAM_BLOK_SERSEMLETME * saldiran.karakter.sersemlenme;
         saldiran.sonYumruklar = [];
         this.yay({ tip: 'tamBlok', savunan: savunan.kose, tur: a.tur });
         return;
@@ -328,7 +334,7 @@ export class Dovus {
       this.yay({ tip: 'blok', saldiran: saldiran.kose, tur: a.tur, hasar });
     } else {
       savunan.can = Math.max(0, savunan.can - tamHasar);
-      savunan.sersem = y.sersemletme;
+      savunan.sersem = y.sersemletme * savunan.karakter.sersemlenme;
       savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: false };
       savunan.sonYumruklar = [];
       // Hazırlık aşamasındaki yumruk darbe yiyince iptal olur (kontra).
@@ -353,12 +359,13 @@ export class Dovus {
   }
 }
 
-function yeniDovuscu(kose: Kose, ad: string): Dovuscu {
+function yeniDovuscu(kose: Kose, ad: string, karakter: Karakter): Dovuscu {
   return {
     kose,
     ad,
-    can: MAKS_CAN,
-    stamina: MAKS_STAMINA,
+    karakter,
+    can: karakter.maksCan,
+    stamina: karakter.maksStamina,
     gard: false,
     gardIstegi: false,
     gardZamani: -Infinity,

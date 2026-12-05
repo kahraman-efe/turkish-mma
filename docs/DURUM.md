@@ -2,21 +2,32 @@
 
 Son güncelleme: 2026-12-05
 
-## Şu anki aşama: 8. aşama tamamlandı (sesler ve görsel cilalama)
+## Şu anki aşama: Karakter seçimi tamamlandı (8. aşamadan sonra)
 
-### 8. aşamada bitenler
-- `src/ses/ses.ts`: WebAudio ile kodla üretilen sesler (dosya yok): darbe (güce göre şaplak + güm), blok, savurma (kaçış / boşa giden yumruk), raund zili, sürekli seyirci uğultusu (heyecanla yükselir), tezahürat (kombo, tam blok, karar), nakavt. Ses ilk tıklama/tuşla başlar (tarayıcı kuralı); sağ alttaki SES düğmesi ya da `V` ile açılıp kapanır.
-- Kamera: geçişler yumuşak (hedefe süzülür); maç ve her raund başında 1.8 sn dönen açılış çekimi; ≥ 10 hasarlı darbede 0.65 sn yakın çekim (en fazla 2.5 sn'de bir); nakavt/karar sonrası kazanana yaklaşma.
-- Seyirci fotoğraf flaşları (heyecanla sıklaşır), ağır darbede genişleyen darbe halkası.
-- Yüz rengi: can azaldıkça ve darbe anında yüz kızarır (sadece kafa; gövde etkilenmez).
-- Otomatik kalite: maç başında kare hızı ölçülür; < 45 FPS ise önce çözünürlük 1×'e, yine düşükse gölgeler ve flaşlar kapanır (konsola `[kalite]` yazar).
+### Bitenler
+- `src/oyun/karakterler.ts`: 6 kurgusal karakter (gerçek kişilere dayanmaz; tipler gerçek dövüş stillerinden):
 
-### Doğrulananlar
-- Ekran görüntüleri: yakın çekim ve yüz kızarması doğru; açılış çekiminde kamera konumu kare kare ölçüldü (yandan-yukarıdan başlayıp ~1.5 sn'de normale iniyor). Ses motoru tarayıcıda hatasız çalışıyor, V ile kapanıyor. Konsol temiz.
+| Karakter | Tip | Güç | Hız | Can | Stamina (yenilenme) | Özel |
+|---|---|---|---|---|---|---|
+| Kara Murat | Dengeli | 1.0 | 1.0 | 100 | 100 (×1.0) | – |
+| Sol El Selim | Solak vurucu | 1.2 | 1.05 | 92 | 88 (×0.9) | – |
+| Baskıcı Baran | Baskıcı boksör | 0.92 | 1.12 | 95 | 115 (×1.15) | kombo bonusu ×1.6 |
+| Ağır Atlas | Ağır siklet | 1.3 | 0.85 | 120 | 90 (×0.85) | sersemleme ×0.9 |
+| Çevik Ece | Hızlı karateci | 0.82 | 1.22 | 88 | 105 (×1.1) | kombo ×1.2 |
+| Demir Çene Deniz | Dayanıklı kavgacı | 1.0 | 0.93 | 128 | 95 (×1.0) | sersemleme ×0.65 |
+
+- Dövüşe etkisi: güç hasarı çarpar; hız yumruğun tüm fazlarını hızlandırır; can/stamina üst sınırları ve yenilenme karakterden; kombo bonusu ve alınan sersemleme süresi karakterle çarpılır.
+- Görünüş: ten, saç stili (kısa, kel, mohikan, at kuyruğu, kıvırcık), sakal, gövde genişliği, şort rengi. Eldiven ve kemer köşe renginde (Kırmızı/Mavi) kalır; aynı karakteri iki oyuncu da seçebilir.
+- Seçim: telefonda lobide 6 kart (avatar, tip, 1–5 puan: güç, hız, dayanıklılık, nefes); seçim telefonda saklanır, bağlanınca ekrana gider (`karakter` mesajı). Telefonu olmayan köşe (klavye/CPU) için ekran lobisinde ◀ ▶. Lobide seçim değişince arkadaki 3D dövüşçü hemen değişir.
+- Ekran ve telefondaki can/stamina çubukları karakterin en yüksek değerine göre yüzde gösterir.
+- Testler: 93 birim testi (`tests/karakter.test.ts`), uçtan uca `araclar/karakter_testi.py` (iki telefon farklı karakter seçer, maç onlarla başlar; 6 karakterin ekran görüntüleri).
 
 ### Doğrulanmayanlar
-- Seslerin kulağa nasıl geldiği (test ortamında dinlenemiyor) — kullanıcı dinleyip söyleyecek.
-- Gerçek bilgisayarda FPS ve otomatik kalitenin devreye girip girmediği.
+- Denge (hangi karakter fazla güçlü) oynanışla ayarlanacak.
+- Kullanıcı gerçek dövüşçü isimleri istedi; izin/lisans gerektirdiği ve site herkese açık olduğu için kullanılmadı (bkz. KARARLAR).
+
+## 8. aşama özeti
+- WebAudio sesler (darbe, blok, savurma, zil, seyirci, nakavt; V ile aç/kapat), raund açılış çekimi, ağır darbede yakın çekim, seyirci flaşları, darbe halkası, yüz kızarması, otomatik kalite.
 
 ## 7. aşama özeti
 - Stamina, 3 × 60 sn raund + 10 sn dinlenme, hakem kararı, tam blok, kaçma (telefonu yana yatırma + butonlar), kombolar, ayrıntılı istatistik.
@@ -33,7 +44,6 @@ Son güncelleme: 2026-12-05
 
 ## Sıradaki
 - Gerçek telefon denemesi + kayıtlarla eşik ayarı (yumruk tanıma ve kaçış açısı).
-- Karakter seçimi (plan dokümanında vardı, henüz yok).
 - 9. aşama: son test ve yayın kontrolleri (gerçek cihaz turu, gecikme ölçümü).
 
 ## Bilinen eksikler / fikirler

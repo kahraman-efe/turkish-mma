@@ -1097,3 +1097,135 @@ body.lab {
   letter-spacing: 0.05em;
   cursor: pointer;
 }
+
+/* ---------- Karakter seçimi ---------- */
+.karakter-sec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.karakter-sec button {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+.karakter-sec.telefonda button {
+  visibility: hidden;
+}
+.karakter-adi {
+  font-weight: 800;
+  color: #fff;
+}
+.karakter-adi small {
+  font-weight: 500;
+  color: var(--soluk);
+  margin-left: 4px;
+}
+#bekleEkrani {
+  justify-content: flex-start;
+  padding-top: max(28px, env(safe-area-inset-top));
+}
+.k-karakterler {
+  width: min(380px, 100%);
+}
+.k-karakterler h3 {
+  margin: 10px 0 8px;
+  font-size: 1rem;
+}
+.karakter-listesi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.karakter-kart {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  font-family: inherit;
+}
+.karakter-kart.secili {
+  border-color: var(--vurgu);
+  background: rgba(255, 255, 255, 0.1);
+}
+.kart-yazi > b {
+  font-size: 0.85rem;
+  display: block;
+}
+.karakter-kart small {
+  font-size: 0.7rem;
+  color: var(--soluk);
+  display: block;
+  margin-bottom: 4px;
+}
+.kart-yazi {
+  flex: 1;
+  min-width: 0;
+}
+.avatar {
+  position: relative;
+  width: 34px;
+  height: 38px;
+  border-radius: 50% 50% 45% 45%;
+  flex: none;
+  overflow: hidden;
+}
+.avatar .sac {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30%;
+}
+.avatar .sac.kel {
+  display: none;
+}
+.avatar .sac.mohikan {
+  left: 40%;
+  right: 40%;
+  height: 40%;
+}
+.avatar .sac.kivircik {
+  height: 42%;
+  border-radius: 0 0 40% 40%;
+}
+.avatar .sakal {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 32%;
+  border-radius: 40% 40% 50% 50%;
+}
+.puan {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.6rem;
+  color: var(--soluk);
+  gap: 4px;
+}
+.puan i {
+  display: flex;
+  gap: 2px;
+}
+.puan i b {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--vurgu);
+  display: inline-block;
+}
+.puan i b.bos {
+  background: rgba(255, 255, 255, 0.15);
+}
