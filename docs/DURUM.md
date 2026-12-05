@@ -9,6 +9,7 @@ Son güncelleme: 2026-12-05
 - `src/sensor/kalibrasyon.ts` (saf mantık): gard pozisyonunda 2 sn sabit tutma → yerçekimi yönü ("yukarı"), örnekleme hızı, sallantı kontrolü; deviceorientation ile karşılaştırarak **iOS/Android ivme işaret farkı** tespiti ve düzeltmesi; cihaz vermiyorsa yerçekimini süzerek doğrusal ivme hesabı.
 - `src/sensor/kayit.ts`: etiketli hareket kaydı (düz/kroşe/aparkat/yumruk değil × sağ/sol), basmadan önceki 400 ms da kayda girer, en uzun 4 sn, JSON dosya biçimi (`surum: 1`, satır başına `[t, ivme xyz, ivmeG xyz, dönüş abg]`).
 - `sensor.html` — **Sensör lab**: izin, kalibrasyon, canlı grafik (x/y/z ivme + dönüş), Hz, en yüksek ivme/dönüş, KAYDET (basılı tut), kayıt sayıları, sonuncuyu sil, indir/paylaş.
+- Sensör lab bilgisayarda açılınca (dokunmatik değilse ya da sensör verisi gelmezse) sayfayı telefonda açmak için QR gösterir. Kullanıcı ilk denemede lab'ı bilgisayarda açtı ve "sensör verisi gelmiyor" uyarısı aldı (beklenen durum).
 - Kumanda: bekleme ekranında "Sensörleri aç" → "Kalibre et" (3-2-1 + 2 sn), maç ekranında hareket göstergesi; ekrana `sensor` mesajı, lobideki köşe kartında "sensör hazır · 60 Hz".
 - Testler: 43 birim testi; `araclar/sensor_lab.py` ve `araclar/kumanda_sensor.py` yapay sensör olaylarıyla uçtan uca.
 

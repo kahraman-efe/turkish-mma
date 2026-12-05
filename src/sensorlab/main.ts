@@ -1,5 +1,6 @@
 // Sensör laboratuvarı: izin, kalibrasyon, canlı grafik, etiketli hareket kaydı ve indirme.
 import '../ortak/stil.css';
+import qrcode from 'qrcode-generator';
 import { SensorOkuyucu, izinIste, izinMesaji } from '../sensor/okuyucu';
 import { DogrusalIvme, type Kalibrasyon, type Ornek } from '../sensor/kalibrasyon';
 import { SensorGrafigi } from '../sensor/grafik';
@@ -56,8 +57,9 @@ $('#izinDugmesi').addEventListener('click', async () => {
   durum.className = 'durum';
   const geliyor = await okuyucu.veriGeliyorMu(2000);
   if (!geliyor) {
-    durum.textContent = 'Sensör verisi gelmiyor. Bu cihazda hareket sensörü olmayabilir (bilgisayarlarda genelde yoktur).';
+    durum.textContent = 'Sensör verisi gelmiyor. Bu cihazda hareket sensörü yok gibi görünüyor.';
     durum.className = 'durum hata';
+    telefondaAcGoster();
     return;
   }
   durum.textContent = `Sensörler açık. Doğrusal ivme: ${okuyucu.sonOrnek?.ivme ? 'cihazdan geliyor' : 'hesaplanıyor'}.`;
@@ -66,6 +68,18 @@ $('#izinDugmesi').addEventListener('click', async () => {
   $<HTMLButtonElement>('#kalibreDugmesi').disabled = false;
   $<HTMLButtonElement>('#kaydetDugmesi').disabled = false;
 });
+
+/** Sensörsüz cihazda (bilgisayar) sayfayı telefonda açmak için QR gösterir. */
+function telefondaAcGoster() {
+  const qr = qrcode(0, 'M');
+  qr.addData(location.href.split('#')[0]!);
+  qr.make();
+  $('#labQr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+  $('#telefondaAc').classList.remove('gizli');
+}
+
+// Dokunmatik olmayan cihazda baştan göster: bilgisayarda açan kişi telefona geçebilsin.
+if (!matchMedia('(pointer: coarse)').matches) telefondaAcGoster();
 
 // ---------------------------------------------------------------- 2. Kalibrasyon
 

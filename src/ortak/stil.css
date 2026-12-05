@@ -855,3 +855,24 @@ body.lab {
   left: 0;
   background: #fff;
 }
+.telefonda-ac {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(42, 123, 255, 0.1);
+  border: 1px solid rgba(42, 123, 255, 0.4);
+}
+.telefonda-ac .qr {
+  width: 140px;
+  height: 140px;
+  flex: none;
+  padding: 6px;
+}
+.telefonda-ac p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
