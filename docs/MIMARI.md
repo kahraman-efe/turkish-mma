@@ -45,6 +45,8 @@ src/sensor/kayit.ts     etiketli hareket kaydı ve JSON dosya biçimi (saf mant�
 src/sensor/grafik.ts    canlı sensör grafiği (canvas)
 src/sensor/vektor.ts    küçük vektör yardımcıları
 sensor.html + src/sensorlab/main.ts  Sensör lab: izin, kalibrasyon, grafik, kayıt, indir
+antrenman.html + src/antrenman/      Antrenman: kalibrasyon → ısınma → görevler → sonuç (program.ts saf mantık)
+src/sensor/indir.ts     kayıt dosyasını paylaş / indir
 src/ortak/stil.css      tüm sayfaların stilleri
 tests/                  vitest testleri
 .github/workflows/      test → derleme → GitHub Pages

@@ -6,6 +6,7 @@ import { DogrusalIvme, type Kalibrasyon, type Ornek } from '../sensor/kalibrasyo
 import { SensorGrafigi } from '../sensor/grafik';
 import { ETIKETLER, KayitTutucu, type Etiket } from '../sensor/kayit';
 import { uzunluk } from '../sensor/vektor';
+import { kayitDosyasiVer } from '../sensor/indir';
 import { YumrukTakip, HAREKET_ADI, type TakipOlayi } from '../hareket/yumrukTakip';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -227,31 +228,9 @@ $('#silDugmesi').addEventListener('click', () => {
   sayilariYaz();
 });
 
-$('#indirDugmesi').addEventListener('click', async () => {
+$('#indirDugmesi').addEventListener('click', () => {
   const hz = kalibrasyon?.hz ?? Math.max(0, hzOrnekleri.length - 1);
-  const veri = kayitci.dosya(navigator.userAgent, hz, kalibrasyon);
-  const metin = JSON.stringify(veri);
-  const simdi = new Date();
-  const ad = `hareket-kayitlari-${simdi.toISOString().slice(0, 16).replace(/[-:T]/g, '')}.json`;
-  const dosya = new File([metin], ad, { type: 'application/json' });
-  // Telefonlarda paylaşma menüsü daha kolay (Dosyalar'a kaydet, WhatsApp, e-posta…).
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-  if (nav.canShare?.({ files: [dosya] })) {
-    try {
-      await navigator.share({ files: [dosya], title: 'Hareket kayıtları' });
-      return;
-    } catch {
-      /* iptal edildi ya da olmadı: indirmeye geç */
-    }
-  }
-  const url = URL.createObjectURL(dosya);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = ad;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  void kayitDosyasiVer(kayitci.dosya(navigator.userAgent, hz, kalibrasyon));
 });
 
 // Testler için

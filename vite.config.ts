@@ -13,6 +13,7 @@ export default defineConfig({
         ekran: 'ekran.html',
         kumanda: 'kumanda.html',
         sensor: 'sensor.html',
+        antrenman: 'antrenman.html',
       },
     },
   },

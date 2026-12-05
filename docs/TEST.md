@@ -7,6 +7,7 @@ npm test          # vitest: tests/*.test.ts
 npm run build     # tip kontrolü (tsc) + derleme
 ```
 
+`tests/antrenman.test.ts`: görev programı (sayılar, art arda tekrar sınırı), değerlendirme (başarı, karışıklık, ipuçları, yorum).
 `tests/karakter.test.ts`: 8 karakter ve farklı yetenekler, puanlar ve denge sınırı, can/stamina, güç, hız, stamina yenilenmesi, her özel yetenek (demir gard, seri katil, kontra, dirsek, öfke, balyoz, hayalet, demir çene).
 `tests/kurallar.test.ts`: stamina (harcama, yenilenme, gardda düşme, yorgunluk), raundlar ve dinlenme, karar ve berabere, tam blok (pencere, erken gard, otomatik gard), kaçma (pencere, bekleme, geç kaçış), kombolar.
 `tests/ag.test.ts`: lobi köşe atama ve yeniden bağlanma, oda kodu, mesaj doğrulama, hareket → yumruk.
@@ -50,6 +51,7 @@ python3 araclar/kumanda_sensor.py http://localhost:8765 /tmp/goruntu/g    # kuma
 python3 araclar/sensorle_yumruk.py http://localhost:8765 /tmp/goruntu/j   # 3 düz yumrukla öğrenme → maçta sensörle kroşe, SOL+aparkat ve sola yatırınca kaçış
 python3 araclar/gorsel_kurallar.py http://localhost:8765 /tmp/goruntu/m    # ekran görüntüleri: kaçış, kombo, dinlenme, karar sonucu
 python3 araclar/gorsel_cilalama.py http://localhost:8765 /tmp/goruntu/q   # açılış çekimi, yakın çekim + yüz kızarması, ses aç/kapat
+python3 araclar/antrenman_testi.py http://localhost:8765 /tmp/goruntu/w   # antrenman: ısınma, 8 görev (biri bilerek yanlış), sonuç ve ipucu, etiketli kayıtlar
 python3 araclar/karakter_testi.py http://localhost:8765 /tmp/goruntu/s    # 8 karakterin görüntüsü; iki telefondan seçim → maç o karakterlerle
 ```
 

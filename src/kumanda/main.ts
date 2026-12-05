@@ -76,6 +76,7 @@ $<HTMLFormElement>('#katilFormu').addEventListener('submit', (e) => {
   $('#katilEkrani').remove(); // yazı alanı kalmasın
   ekranGoster('bekle');
   $('#odaGoster').textContent = oda;
+  $<HTMLAnchorElement>('#antrenmanLinki').href = `./antrenman.html?oda=${encodeURIComponent(oda)}`;
   ekranAcikKalsin();
   baglan();
 });

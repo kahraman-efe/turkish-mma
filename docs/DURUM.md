@@ -2,30 +2,24 @@
 
 Son güncelleme: 2026-12-05
 
-## Şu anki aşama: 8 karakter + özel yetenekler
+## Şu anki aşama: Antrenman modu eklendi
 
 ### Bitenler
-- `src/oyun/karakterler.ts`: 8 kurgusal karakter (gerçek kişilere dayanmaz), her birinin bir özel yeteneği var. Seçilemeyen nötr `STANDART` karakter testlerde ve varsayılan olarak kullanılır.
-
-| Karakter | Tip | Güç | Hız | Can | Stamina (yenilenme) | Özel yetenek |
-|---|---|---|---|---|---|---|
-| Pehlivan Polat | Güreşçi | 1.05 | 0.92 | 112 | 100 (×1.0) | Demir gard: gardda yarı hasar (%10), tam blok penceresi 300 ms |
-| Kasırga Kaya | Kick boksçu | 0.92 | 1.12 | 95 | 112 (×1.12) | Seri katil: kombo ek hasarı ×1.7 |
-| Sessiz Sinan | Kontracı solak | 1.05 | 1.05 | 96 | 96 (×1.0) | Kontra: rakip yumruk hazırlarken vurursa +%50 |
-| Fırtına Figen | Muay Thai | 0.95 | 1.12 | 92 | 105 (×1.05) | Dirsek kroşe: kroşe +%25 (kombo ×1.15) |
-| Sokak Kurdu Sarp | Sokak kavgacısı | 1.05 | 1.0 | 100 | 95 (×0.95) | Öfke: canı %30 altında +%35 |
-| Deli Dumrul | Ağır siklet | 1.25 | 0.83 | 122 | 90 (×0.85) | Balyoz: aparkat +%30 |
-| Gölge Gizem | Kaçak | 0.85 | 1.2 | 88 | 108 (×1.1) | Hayalet: kaçış beklemesi yok, kaçış yarı stamina |
-| Demir Çene Deniz | Dayanıklı kavgacı | 1.0 | 0.93 | 128 | 95 (×1.0) | Demir çene: sersemleme ×0.6 |
-
-- Yetenek devreye girince `ozel` olayı (KONTRA!, ÖFKE!, BALYOZ!) ekranda ve telefonda bildirim + tezahürat.
-- Görünüş: yeni saç stilleri (uzun, bandana) ve bıyık; eldiven ve kemer köşe renginde.
-- Telefonda 8 kart (★ özel yetenek adı) ve seçili karakterin açıklaması; ekran lobisinde "ad · tip · yetenek".
-- Testler: 98 birim testi (her yetenek ayrı test), `araclar/karakter_testi.py`.
+- `antrenman.html` + `src/antrenman/`: telefonda adım adım öğretici.
+  1. Sensör izni → gard pozisyonunda kalibrasyon (3-2-1 + 2 sn; olmazsa "Tekrar dene").
+  2. Isınma: 3 düz yumruk (ileri ekseni öğrenilir).
+  3. 16 görev (4 düz, 4 kroşe, 4 aparkat, 2 sola + 2 sağa kaçış), karışık sırada, aynı görev art arda en fazla 2 kez. Her görevde büyük komut + ipucu, 4 sn süre çubuğu; ✓ DOĞRU (güç) ya da ✗ ne algılandığı + ipucu; ilk 250 ms'deki algılamalar sayılmaz.
+  4. Sonuç: başarı yüzdesi, görev bazında doğru/deneme ve en sık karışıklığa göre özel ipucu, ortalama güç, "Bir tur daha", "Kayıtları gönder".
+- Yumruk görevleri istenen etiketle otomatik kaydedilir (`antrenman-kayitlari-*.json`, sensör lab ile aynı biçim → `tests/kayitlar/`'a konabilir).
+- Bağlantılar: ana sayfada "Antrenman" düğmesi; kumanda bekleme ekranında "Antrenman" linki (oda koduyla, sonunda "Oyuna dön"). Bilgisayarda açılırsa telefona geçmek için QR.
+- `src/sensor/indir.ts`: paylaş/indir yardımcısı (lab ve antrenman ortak).
+- Testler: `tests/antrenman.test.ts` (program üretimi, değerlendirme, ipuçları), uçtan uca `araclar/antrenman_testi.py` (yapay sensörle 8 görev, biri bilerek yanlış → %88, doğru ipucu, 6 etiketli kayıt).
 
 ### Doğrulanmayanlar
-- Denge oynanışla ayarlanacak.
-- Kullanıcı gerçek UFC dövüşçülerinin isimlerini istedi; izin/lisans gerektirdiği ve site herkese açık olduğu için kullanılmadı, kullanıcı "rastgele, değişik olsun" dedi (bkz. KARARLAR).
+- Gerçek telefonda deneyim (süreler, ipuçlarının işe yarayıp yaramadığı).
+
+## 8 karakter özeti
+- 8 kurgusal karakter, her birine özel yetenek (demir gard, seri katil, kontra, dirsek kroşe, öfke, balyoz, hayalet, demir çene).
 
 ## 8. aşama özeti
 - WebAudio sesler (darbe, blok, savurma, zil, seyirci, nakavt; V ile aç/kapat), raund açılış çekimi, ağır darbede yakın çekim, seyirci flaşları, darbe halkası, yüz kızarması, otomatik kalite.
@@ -44,7 +38,8 @@ Son güncelleme: 2026-12-05
 - Gerçek internette doğrudan yol ~4 ms (aynı bilgisayar), MQTT yedek yol ~270–340 ms.
 
 ## Sıradaki
-- Gerçek telefon denemesi + kayıtlarla eşik ayarı (yumruk tanıma ve kaçış açısı).
+- Kullanıcı antrenmanı telefonda deneyip `antrenman-kayitlari-*.json` gönderecek → `tests/kayitlar/`'a koy, `npm test` doğruluk tablosuna bak, eşikleri ayarla.
+- Gecikme ölçümü (önerildi), CPU zorluk seviyesi, turnuva modu, ana ekrana ekleme (PWA).
 - 9. aşama: son test ve yayın kontrolleri (gerçek cihaz turu, gecikme ölçümü).
 
 ## Bilinen eksikler / fikirler
