@@ -171,6 +171,8 @@ export interface KumandaOlaylari {
 export interface KumandaBaglantisi {
   gonder(m: object): void;
   yol(): Yol | null;
+  /** Aktarma yolundaysa kullanılan MQTT sunucusu (test ve hata ayıklama için). */
+  sunucu(): string;
   kapat(): void;
 }
 
@@ -195,6 +197,7 @@ export function kumandaBaglan(
     return {
       gonder: (m) => kanal.postMessage({ yon: 'e', c: cid, m }),
       yol: () => aktif,
+      sunucu: () => '',
       kapat: () => kanal.close(),
     };
   }
@@ -263,43 +266,59 @@ export function kumandaBaglan(
     peer?.destroy();
   });
 
-  // MQTT: sunucuları sırayla dener, ilk bağlanan kullanılır.
-  let sira = 0;
+  // MQTT: tüm sunuculara aynı anda bağlanmayı dener, ilk bağlanan (genelde en yakın olan) kazanır,
+  // diğerleri kapatılır. Kazanan koparsa yarış yeniden başlar.
+  let mqttSunucu = '';
   const mqttDene = () => {
     if (kapandi) return;
-    const url = MQTT_SUNUCULARI[sira % MQTT_SUNUCULARI.length]!;
-    sira++;
-    const ist = mqtt.connect(url, {
-      clientId: 'tmma-t-' + rastgeleKimlik(),
-      keepalive: 30,
-      reconnectPeriod: 0,
-      connectTimeout: 7000,
-      clean: true,
-    });
-    let gecildi = false;
-    const sonraki = () => {
-      if (gecildi) return;
-      gecildi = true;
-      ist.end(true);
-      if (mqttIstemci === ist) mqttIstemci = null;
-      yolGuncelle();
-      window.setTimeout(mqttDene, 1500);
-    };
-    ist.on('connect', () => {
-      mqttIstemci = ist;
-      ist.subscribe(KONU_ONEK + kod + '/t/' + cid, { qos: 0 });
-      yolGuncelle();
-    });
-    ist.on('message', (_k, yuk) => {
-      try {
-        al(JSON.parse(yuk.toString()));
-      } catch {
-        /* bozuk mesaj */
+    let kazanildi = false;
+    const adaylar: MqttClient[] = [];
+    for (const url of MQTT_SUNUCULARI) {
+      const ist = mqtt.connect(url, {
+        clientId: 'tmma-t-' + rastgeleKimlik(),
+        keepalive: 30,
+        reconnectPeriod: 0,
+        connectTimeout: 8000,
+        clean: true,
+      });
+      adaylar.push(ist);
+      kapaticilar.push(() => ist.end(true));
+      ist.on('connect', () => {
+        if (kazanildi || kapandi) {
+          ist.end(true);
+          return;
+        }
+        kazanildi = true;
+        mqttIstemci = ist;
+        mqttSunucu = url;
+        for (const diger of adaylar) if (diger !== ist) diger.end(true);
+        ist.subscribe(KONU_ONEK + kod + '/t/' + cid, { qos: 0 });
+        yolGuncelle();
+      });
+      ist.on('message', (_k, yuk) => {
+        try {
+          al(JSON.parse(yuk.toString()));
+        } catch {
+          /* bozuk mesaj */
+        }
+      });
+      const bitti = () => {
+        if (mqttIstemci === ist) {
+          mqttIstemci = null;
+          yolGuncelle();
+          window.setTimeout(mqttDene, 1500);
+        }
+      };
+      ist.on('close', bitti);
+      ist.on('error', () => ist.end(true));
+    }
+    // Hiçbiri bağlanamazsa bir süre sonra yeniden dene.
+    window.setTimeout(() => {
+      if (!kazanildi && !kapandi) {
+        for (const a of adaylar) a.end(true);
+        mqttDene();
       }
-    });
-    ist.on('error', sonraki);
-    ist.on('close', sonraki);
-    kapaticilar.push(() => ist.end(true));
+    }, 10000);
   };
   if (secenek.sadece !== 'p2p') mqttDene();
 
@@ -311,6 +330,7 @@ export function kumandaBaglan(
         mqttIstemci.publish(KONU_ONEK + kod + '/e', JSON.stringify(zarf), { qos: 0 });
     },
     yol: () => aktif,
+    sunucu: () => (aktif === 'mqtt' ? mqttSunucu : ''),
     kapat() {
       kapandi = true;
       for (const k of kapaticilar) k();

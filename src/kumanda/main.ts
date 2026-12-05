@@ -255,7 +255,12 @@ document.addEventListener('visibilitychange', () => {
 // Testler için
 declare global {
   interface Window {
-    __kumanda: { kose: () => Kose | null; faz: () => string; yol: () => Yol | null };
+    __kumanda: { kose: () => Kose | null; faz: () => string; yol: () => Yol | null; sunucu: () => string };
   }
 }
-window.__kumanda = { kose: () => kose, faz: () => faz, yol: () => baglanti?.yol() ?? null };
+window.__kumanda = {
+  kose: () => kose,
+  faz: () => faz,
+  yol: () => baglanti?.yol() ?? null,
+  sunucu: () => baglanti?.sunucu() ?? '',
+};
