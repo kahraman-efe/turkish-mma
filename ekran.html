@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Türkiye MMA – Ekran</title>
+  </head>
+  <body class="ekran">
+    <canvas id="sahne"></canvas>
+
+    <header class="hud">
+      <div class="oyuncu kose0">
+        <div class="isim">KIRMIZI</div>
+        <div class="cubuk"><div class="dolu" id="can0"></div></div>
+        <div class="sayi" id="canYazi0">100</div>
+      </div>
+      <div class="raund">1. RAUND</div>
+      <div class="oyuncu kose1">
+        <div class="sayi" id="canYazi1">100</div>
+        <div class="cubuk"><div class="dolu" id="can1"></div></div>
+        <div class="isim">MAVİ</div>
+      </div>
+    </header>
+
+    <div id="mesaj" class="mesaj gizli">DÖVÜŞ!</div>
+    <div id="sonuc" class="sonuc gizli"></div>
+
+    <footer class="yardim">
+      <div><b class="kose0">Kırmızı</b> <kbd>Q</kbd> jab <kbd>W</kbd> cross <kbd>E</kbd>/<kbd>R</kbd> kroşe <kbd>D</kbd>/<kbd>F</kbd> aparkat <kbd>A</kbd> gard</div>
+      <div><b class="kose1">Mavi</b> <kbd>U</kbd> jab <kbd>I</kbd> cross <kbd>O</kbd>/<kbd>P</kbd> kroşe <kbd>J</kbd>/<kbd>K</kbd> aparkat <kbd>L</kbd> gard</div>
+      <div id="cpuDurum"></div>
+      <div class="not">Test modu: telefon bağlantısı 2. aşamada geliyor.</div>
+    </footer>
+
+    <script type="module" src="/src/ekran/main.ts"></script>
+  </body>
+</html>

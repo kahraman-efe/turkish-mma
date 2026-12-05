@@ -1,0 +1,359 @@
+// Çizgi film tarzı, kodla üretilen 3D dövüşçü.
+// Kollar iki kemikli ters kinematik (IK) ile çizilir: her karede eldivenin gideceği nokta hesaplanır,
+// dirsek bu noktaya göre yerleşir. Yumruk animasyonları bu hedef noktaların yörüngeleridir.
+// Bu dosya oyun durumunu sadece OKUR, değiştirmez.
+
+import * as THREE from 'three';
+import { yumrukFazi, type Dovus, type Kose } from '../oyun/dovus';
+import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
+import { toonMalzeme } from './malzeme';
+
+// Dövüşçünün yerel ekseni: +z ileri (rakibe doğru), +x dövüşçünün solu, +y yukarı. Orijin ayakların ortası.
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+const UST_KOL = 0.31;
+const ON_KOL = 0.3;
+const OMUZ_X = 0.23;
+const OMUZ_Y = 0.39; // gövde pivotuna (bel) göre
+const BEL_Y = 1.0;
+
+export interface Gorunum {
+  ten: number;
+  renk: number;
+  sac: number;
+}
+
+export const GORUNUMLER: Record<Kose, Gorunum> = {
+  0: { ten: 0xf0c29a, renk: 0xd7263d, sac: 0x2b1b12 },
+  1: { ten: 0xc98d62, renk: 0x1f6fe5, sac: 0x111111 },
+};
+
+// --- Poz tanımları (dövüşçü yerel uzayında, metre) ---
+
+const GUARD = { sol: v(0.13, 1.47, 0.3), sag: v(-0.13, 1.5, 0.22) };
+const YUKSEK_GARD = { sol: v(0.085, 1.6, 0.25), sag: v(-0.085, 1.6, 0.23) };
+
+interface YumrukPozu {
+  /** Hazırlıkta eldivenin geçtiği kontrol noktası (yay çizen yumruklar için). */
+  kontrol: THREE.Vector3 | null;
+  bitis: THREE.Vector3;
+  /** Gövdenin dönüşü (radyan, + = sağ omuz öne). */
+  donus: number;
+  /** Gövdenin öne eğilmesi (radyan). */
+  egilme: number;
+  /** Dizlerden çökme (metre). */
+  cokme: number;
+}
+
+const POZLAR: Record<YumrukTuru, YumrukPozu> = {
+  jab: { kontrol: null, bitis: v(0.03, 1.56, 0.86), donus: -0.18, egilme: 0.08, cokme: 0.01 },
+  cross: { kontrol: null, bitis: v(0.0, 1.55, 0.88), donus: 0.55, egilme: 0.14, cokme: 0.03 },
+  solKrose: { kontrol: v(0.52, 1.53, 0.62), bitis: v(-0.02, 1.57, 0.82), donus: -0.55, egilme: 0.06, cokme: 0.04 },
+  sagKrose: { kontrol: v(-0.52, 1.53, 0.6), bitis: v(0.02, 1.57, 0.82), donus: 0.65, egilme: 0.06, cokme: 0.04 },
+  solAparkat: { kontrol: v(0.14, 1.12, 0.42), bitis: v(0.04, 1.68, 0.72), donus: -0.25, egilme: -0.05, cokme: 0.07 },
+  sagAparkat: { kontrol: v(-0.14, 1.12, 0.42), bitis: v(-0.02, 1.68, 0.72), donus: 0.4, egilme: -0.05, cokme: 0.07 },
+};
+
+const egriGiris = (u: number) => u * u;
+const egriCikis = (u: number) => 1 - (1 - u) * (1 - u);
+const egriIkiYan = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+
+function bezier(a: THREE.Vector3, k: THREE.Vector3, b: THREE.Vector3, u: number, hedef: THREE.Vector3) {
+  const m = 1 - u;
+  return hedef.set(
+    m * m * a.x + 2 * m * u * k.x + u * u * b.x,
+    m * m * a.y + 2 * m * u * k.y + u * u * b.y,
+    m * m * a.z + 2 * m * u * k.z + u * u * b.z,
+  );
+}
+
+const YUKARI = v(0, 1, 0);
+
+/** İki noktanın arasına bir kapsül mesh'i yerleştirir. */
+function uzuvYerlestir(mesh: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) {
+  const yon = b.clone().sub(a);
+  const uzunluk = yon.length();
+  mesh.position.copy(a).addScaledVector(yon, 0.5);
+  mesh.quaternion.setFromUnitVectors(YUKARI, yon.normalize());
+  mesh.scale.set(1, uzunluk / (mesh.userData.taban as number), 1);
+}
+
+function kapsul(yaricap: number, uzunluk: number, malzeme: THREE.Material) {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(yaricap, uzunluk, 4, 10), malzeme);
+  m.userData.taban = uzunluk;
+  m.castShadow = true;
+  return m;
+}
+
+class Kol {
+  readonly ust: THREE.Mesh;
+  readonly on: THREE.Mesh;
+  readonly eldiven: THREE.Group;
+  private dirsek = new THREE.Vector3();
+
+  constructor(
+    ebeveyn: THREE.Object3D,
+    ten: THREE.Material,
+    renk: THREE.Material,
+    beyaz: THREE.Material,
+    readonly taraf: 1 | -1,
+  ) {
+    this.ust = kapsul(0.058, UST_KOL, ten);
+    this.on = kapsul(0.052, ON_KOL, ten);
+    this.eldiven = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), renk);
+    top.scale.set(1, 0.92, 1.18);
+    top.position.z = 0.02;
+    top.castShadow = true;
+    const bilek = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.07, 0.07, 16), beyaz);
+    bilek.rotation.x = Math.PI / 2;
+    bilek.position.z = -0.085;
+    this.eldiven.add(top, bilek);
+    ebeveyn.add(this.ust, this.on, this.eldiven);
+  }
+
+  /** Omuz ve hedef verildiğinde dirseği hesaplar ve kolu yerleştirir (hepsi gövde yerel uzayında). */
+  coz(omuz: THREE.Vector3, hedef: THREE.Vector3) {
+    const a = UST_KOL + 0.05;
+    const b = ON_KOL + 0.05;
+    const yon = hedef.clone().sub(omuz);
+    let d = yon.length();
+    const maks = a + b - 0.005;
+    if (d > maks) {
+      yon.setLength(maks);
+      d = maks;
+      hedef = omuz.clone().add(yon);
+    }
+    d = Math.max(d, 0.08);
+    const n = yon.clone().normalize();
+    const x = (a * a - b * b + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0, a * a - x * x));
+    // Dirsek aşağı ve dışarı bakar.
+    const kutup = v(this.taraf * 0.7, -1, -0.25);
+    kutup.addScaledVector(n, -kutup.dot(n)).normalize();
+    this.dirsek.copy(omuz).addScaledVector(n, x).addScaledVector(kutup, h);
+    uzuvYerlestir(this.ust, omuz, this.dirsek);
+    uzuvYerlestir(this.on, this.dirsek, hedef);
+    this.eldiven.position.copy(hedef);
+    const bak = hedef.clone().sub(this.dirsek).normalize();
+    this.eldiven.quaternion.setFromUnitVectors(v(0, 0, 1), bak);
+  }
+}
+
+export class Dovuscu3D {
+  readonly kok = new THREE.Group();
+  private readonly dusme = new THREE.Group();
+  private readonly govde = new THREE.Group();
+  private readonly kafa = new THREE.Group();
+  private readonly kollar: { sol: Kol; sag: Kol };
+  private readonly solHedef = v(0, 0, 0);
+  private readonly sagHedef = v(0, 0, 0);
+  private nakavtBaslangic: number | null = null;
+
+  constructor(readonly kose: Kose) {
+    const g = GORUNUMLER[kose];
+    const ten = toonMalzeme(g.ten);
+    const renk = toonMalzeme(g.renk);
+    const beyaz = toonMalzeme(0xf2f2f2);
+    const koyu = toonMalzeme(0x1a1a1a);
+    const sac = toonMalzeme(g.sac);
+
+    this.kok.add(this.dusme);
+    this.dusme.add(this.govde);
+    this.govde.position.y = BEL_Y;
+
+    // Bacaklar (duruş: sol ayak önde)
+    const bacak = (kalca: THREE.Vector3, diz: THREE.Vector3, ayak: THREE.Vector3) => {
+      const uyluk = kapsul(0.085, 0.3, ten);
+      const baldir = kapsul(0.07, 0.3, ten);
+      uzuvYerlestir(uyluk, kalca, diz);
+      uzuvYerlestir(baldir, diz, ayak);
+      const taban = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.12, 4, 8), ten);
+      taban.rotation.x = Math.PI / 2;
+      taban.position.copy(ayak).add(v(0, -0.02, 0.06));
+      taban.castShadow = true;
+      this.dusme.add(uyluk, baldir, taban);
+    };
+    bacak(v(0.1, 0.95, 0.02), v(0.15, 0.52, 0.18), v(0.17, 0.07, 0.17));
+    bacak(v(-0.1, 0.95, -0.02), v(-0.15, 0.5, -0.06), v(-0.18, 0.07, -0.2));
+
+    // Şort ve kemer
+    const sort = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.26, 20), renk);
+    sort.position.set(0, 0.9, 0);
+    sort.scale.z = 0.8;
+    sort.castShadow = true;
+    const kemer = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 20), beyaz);
+    kemer.position.set(0, 1.03, 0);
+    kemer.scale.z = 0.8;
+    this.dusme.add(sort, kemer);
+
+    // Gövde (bel pivotunun üstünde)
+    const govdeMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.3, 6, 16), ten);
+    govdeMesh.scale.set(1.3, 1, 0.82);
+    govdeMesh.position.y = 0.22;
+    govdeMesh.castShadow = true;
+    const boyun = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), ten);
+    boyun.position.y = 0.5;
+    this.govde.add(govdeMesh, boyun);
+
+    // Kafa: büyükçe, çizgi film oranları
+    this.kafa.position.y = 0.64;
+    const kafaTop = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 18), ten);
+    kafaTop.scale.set(1, 1.1, 1.02);
+    kafaTop.castShadow = true;
+    const sacMesh = new THREE.Mesh(new THREE.SphereGeometry(0.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), sac);
+    sacMesh.position.y = 0.025;
+    sacMesh.rotation.x = -0.25;
+    const goz = (x: number) => {
+      const ak = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), beyaz);
+      ak.position.set(x, 0.025, 0.128);
+      ak.scale.z = 0.6;
+      const bebek = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), koyu);
+      bebek.position.set(x, 0.025, 0.152);
+      const kas = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.016, 0.02), sac);
+      kas.position.set(x, 0.075, 0.135);
+      kas.rotation.z = x > 0 ? -0.25 : 0.25; // kararlı, kaşları çatık
+      this.kafa.add(ak, bebek, kas);
+    };
+    goz(0.055);
+    goz(-0.055);
+    const burun = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), ten);
+    burun.position.set(0, -0.01, 0.158);
+    const disLik = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.02), renk);
+    disLik.position.set(0, -0.075, 0.138);
+    this.kafa.add(kafaTop, sacMesh, burun, disLik);
+    this.govde.add(this.kafa);
+
+    this.kollar = {
+      sol: new Kol(this.govde, ten, renk, beyaz, 1),
+      sag: new Kol(this.govde, ten, renk, beyaz, -1),
+    };
+  }
+
+  /** Eldivenin dünya konumunu verir (darbe efekti için). */
+  eldivenKonumu(el: 'sol' | 'sag', hedef = new THREE.Vector3()) {
+    return this.kollar[el].eldiven.getWorldPosition(hedef);
+  }
+
+  kafaKonumu(hedef = new THREE.Vector3()) {
+    return this.kafa.getWorldPosition(hedef);
+  }
+
+  sifirla() {
+    this.nakavtBaslangic = null;
+  }
+
+  /** Her karede çağrılır. zamanSn: gerçek zaman (saniye), dövüş durumu okunur. */
+  guncelle(dovus: Dovus, zamanSn: number) {
+    const d = dovus.dovusculer[this.kose];
+    const garddaMi = d.gard;
+    const temel = garddaMi ? YUKSEK_GARD : GUARD;
+    this.solHedef.copy(temel.sol);
+    this.sagHedef.copy(temel.sag);
+
+    let donus = 0;
+    let egilme = garddaMi ? 0.12 : 0.04;
+    let cokme = garddaMi ? 0.04 : 0;
+    let kafaEgilme = 0;
+    let kafaDonus = 0;
+    let kafaYatma = 0;
+
+    // Hafif zıplama (boksör ritmi)
+    const ritim = Math.sin(zamanSn * 5.2 + this.kose * 1.7);
+    cokme += 0.012 * (ritim + 1);
+    donus += 0.04 * Math.sin(zamanSn * 2.6 + this.kose);
+
+    if (d.aksiyon) {
+      const p = POZLAR[d.aksiyon.tur];
+      const el = YUMRUKLAR[d.aksiyon.tur].el;
+      const hedef = el === 'sol' ? this.solHedef : this.sagHedef;
+      const baslangic = (el === 'sol' ? temel.sol : temel.sag).clone();
+      const { faz, u } = yumrukFazi(d.aksiyon);
+      let k: number;
+      if (faz === 'hazirlik') {
+        const e = egriGiris(u);
+        if (p.kontrol) bezier(baslangic, p.kontrol, p.bitis, e, hedef);
+        else hedef.lerpVectors(baslangic, p.bitis, e);
+        k = egriCikis(u);
+      } else if (faz === 'vurma') {
+        hedef.copy(p.bitis);
+        k = 1;
+      } else {
+        const e = egriIkiYan(u);
+        hedef.lerpVectors(p.bitis, baslangic, e);
+        k = 1 - e;
+      }
+      donus += p.donus * k;
+      egilme += p.egilme * k;
+      cokme += p.cokme * k;
+      // Diğer el yüzü korur.
+      const diger = el === 'sol' ? this.sagHedef : this.solHedef;
+      diger.y += 0.06 * k;
+      diger.z -= 0.03 * k;
+    }
+
+    // Darbe tepkisi
+    if (d.sonDarbe) {
+      const gecen = dovus.zaman - d.sonDarbe.zaman;
+      const sure = d.sonDarbe.bloklandi ? 220 : 450;
+      if (gecen >= 0 && gecen < sure) {
+        const a = (1 - gecen / sure) ** 2;
+        if (d.sonDarbe.bloklandi) {
+          egilme -= 0.08 * a;
+        } else {
+          const tur = d.sonDarbe.tur;
+          egilme -= 0.22 * a;
+          if (tur === 'solKrose') {
+            kafaDonus -= 0.6 * a;
+            kafaYatma += 0.3 * a;
+            donus -= 0.25 * a;
+          } else if (tur === 'sagKrose') {
+            kafaDonus += 0.6 * a;
+            kafaYatma -= 0.3 * a;
+            donus += 0.25 * a;
+          } else if (tur === 'solAparkat' || tur === 'sagAparkat') {
+            kafaEgilme -= 0.7 * a;
+          } else {
+            kafaEgilme -= 0.45 * a;
+          }
+        }
+      }
+    }
+
+    // Nakavt ve zafer
+    let dusus = 0;
+    const kaybetti = dovus.kazanan !== null && dovus.kazanan !== this.kose;
+    const kazandi = dovus.kazanan === this.kose;
+    if (dovus.kazanan !== null && this.nakavtBaslangic === null) this.nakavtBaslangic = dovus.zaman;
+    if (this.nakavtBaslangic !== null) {
+      const t = (dovus.zaman - this.nakavtBaslangic) / 1000;
+      if (kaybetti) {
+        dusus = Math.min(1, t / 0.75) ** 2;
+        kafaEgilme -= 0.5 * Math.min(1, t / 0.3);
+        this.solHedef.set(0.32, 1.2, 0.1);
+        this.sagHedef.set(-0.32, 1.2, 0.1);
+      } else if (kazandi && t > 1.1) {
+        const z = Math.min(1, (t - 1.1) / 0.5);
+        this.solHedef.lerp(v(0.3, 2.05, 0.05), z);
+        this.sagHedef.lerp(v(-0.3, 2.05, 0.05), z);
+        egilme -= 0.15 * z;
+        donus *= 1 - z;
+        cokme = cokme * (1 - z) - 0.05 * z * Math.abs(Math.sin(t * 6));
+      }
+    }
+
+    this.dusme.rotation.x = -dusus * (Math.PI / 2 - 0.12);
+    this.dusme.position.z = -dusus * 0.15;
+    this.govde.position.y = BEL_Y - cokme;
+    this.govde.rotation.set(egilme, donus, 0, 'YXZ');
+    this.kafa.rotation.set(kafaEgilme - egilme * 0.6, kafaDonus - donus * 0.5, kafaYatma, 'YXZ');
+
+    // IK: hedefler dövüşçü uzayında; gövde uzayına çevrilir.
+    this.kok.updateMatrixWorld(true);
+    const solOmuz = v(OMUZ_X, OMUZ_Y, 0);
+    const sagOmuz = v(-OMUZ_X, OMUZ_Y, 0);
+    const donustur = (p: THREE.Vector3) => this.govde.worldToLocal(this.dusme.localToWorld(p.clone()));
+    this.kollar.sol.coz(solOmuz, donustur(this.solHedef));
+    this.kollar.sag.coz(sagOmuz, donustur(this.sagHedef));
+  }
+}
