@@ -24,7 +24,7 @@ kumanda.html            telefon kumandası (2. aşamada dolacak)
 src/oyun/yumruklar.ts   yumruk türleri, zamanlama, hasar, menzil
 src/oyun/dovus.ts       Dovus sınıfı: saf dövüş mantığı, olaylar (yumruk, isabet, blok, nakavt)
 src/oyun/kombolar.ts    kombo listesi ve tanıma
-src/oyun/karakterler.ts 6 karakter: özellikler, görünüş, 1–5 puanlar
+src/oyun/karakterler.ts 8 karakter + STANDART: özellikler, özel yetenek, görünüş, 1–5 puanlar
 src/oyun/cpu.ts         basit bilgisayar rakibi (test için; ara sıra kaçar)
 src/cizim/arena.ts      oktagon, kafes, ışıklar, seyirci
 src/cizim/dovuscu3d.ts  kodla üretilen çizgi film dövüşçü, IK kollar, yumruk yörüngeleri, tepkiler
@@ -57,9 +57,9 @@ src/hareket/kayitOynat.ts    lab kayıt dosyalarını algılamadan geçirir
 
 ## Dövüş mantığı (src/oyun/dovus.ts)
 
-Olaylar: `yumruk`, `isabet`, `blok`, `tamBlok`, `kacis`, `kacti`, `kombo`, `raundBitti`, `raundBasladi`, `nakavt`, `macBitti {kazanan, sebep}`.
+Olaylar: `yumruk`, `isabet`, `blok`, `tamBlok`, `kacis`, `kacti`, `kombo`, `ozel` (özel yetenek), `raundBitti`, `raundBasladi`, `nakavt`, `macBitti {kazanan, sebep}`.
 Maç: `raund`, `raundFazi` ('raund' | 'dinlenme'), `kalan` (ms), `sonuc`. Ayarlar `MacAyari` (raund sayısı/süresi, dinlenme) ile değiştirilebilir.
-Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarpanı × (1 + kombo bonusu); gardda %20; tam blokta 0; kaçış penceresinde 0.
+Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarpanı × karakter gücü × (1 + kombo bonusu × karakter kombo) × özel yetenek çarpanı; gardda %20 (demir gardda %10); tam blokta 0; kaçış penceresinde 0.
 
 - Her yumruk: **hazırlık → vurma → toparlanma** (ms değerleri `yumruklar.ts`'de).
 - Yumruk vurma dilimine girdiği anda bir kez sonuçlandırılır:

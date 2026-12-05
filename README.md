@@ -4,7 +4,7 @@ Telefonunu dövüş kumandasına çeviren, tarayıcıda çalışan 3D MMA oyunu.
 
 **Oyna:** https://kahraman-efe.github.io/turkish-mma/
 
-> Durum: 8. aşama + karakter seçimi (6 karakter, telefondan seçilir). Telefonu sallayarak yumruk (düz, kroşe, aparkat + SOL), yana yatırarak kaçma; stamina, 3 raund, tam blok, kombolar ve hakem kararı var. Algılama henüz gerçek kayıtlarla ayarlanmadı; butonlar yedek.
+> Durum: 8. aşama + 8 karakter (her birinin özel yeteneği var, telefondan seçilir). Telefonu sallayarak yumruk (düz, kroşe, aparkat + SOL), yana yatırarak kaçma; stamina, 3 raund, tam blok, kombolar ve hakem kararı var. Algılama henüz gerçek kayıtlarla ayarlanmadı; butonlar yedek.
 >
 > [Sensör lab](https://kahraman-efe.github.io/turkish-mma/sensor.html): telefonunun sensörlerini dene ve yumruklarını kaydet.
 

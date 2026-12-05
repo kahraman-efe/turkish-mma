@@ -2,29 +2,30 @@
 
 Son güncelleme: 2026-12-05
 
-## Şu anki aşama: Karakter seçimi tamamlandı (8. aşamadan sonra)
+## Şu anki aşama: 8 karakter + özel yetenekler
 
 ### Bitenler
-- `src/oyun/karakterler.ts`: 6 kurgusal karakter (gerçek kişilere dayanmaz; tipler gerçek dövüş stillerinden):
+- `src/oyun/karakterler.ts`: 8 kurgusal karakter (gerçek kişilere dayanmaz), her birinin bir özel yeteneği var. Seçilemeyen nötr `STANDART` karakter testlerde ve varsayılan olarak kullanılır.
 
-| Karakter | Tip | Güç | Hız | Can | Stamina (yenilenme) | Özel |
+| Karakter | Tip | Güç | Hız | Can | Stamina (yenilenme) | Özel yetenek |
 |---|---|---|---|---|---|---|
-| Kara Murat | Dengeli | 1.0 | 1.0 | 100 | 100 (×1.0) | – |
-| Sol El Selim | Solak vurucu | 1.2 | 1.05 | 92 | 88 (×0.9) | – |
-| Baskıcı Baran | Baskıcı boksör | 0.92 | 1.12 | 95 | 115 (×1.15) | kombo bonusu ×1.6 |
-| Ağır Atlas | Ağır siklet | 1.3 | 0.85 | 120 | 90 (×0.85) | sersemleme ×0.9 |
-| Çevik Ece | Hızlı karateci | 0.82 | 1.22 | 88 | 105 (×1.1) | kombo ×1.2 |
-| Demir Çene Deniz | Dayanıklı kavgacı | 1.0 | 0.93 | 128 | 95 (×1.0) | sersemleme ×0.65 |
+| Pehlivan Polat | Güreşçi | 1.05 | 0.92 | 112 | 100 (×1.0) | Demir gard: gardda yarı hasar (%10), tam blok penceresi 300 ms |
+| Kasırga Kaya | Kick boksçu | 0.92 | 1.12 | 95 | 112 (×1.12) | Seri katil: kombo ek hasarı ×1.7 |
+| Sessiz Sinan | Kontracı solak | 1.05 | 1.05 | 96 | 96 (×1.0) | Kontra: rakip yumruk hazırlarken vurursa +%50 |
+| Fırtına Figen | Muay Thai | 0.95 | 1.12 | 92 | 105 (×1.05) | Dirsek kroşe: kroşe +%25 (kombo ×1.15) |
+| Sokak Kurdu Sarp | Sokak kavgacısı | 1.05 | 1.0 | 100 | 95 (×0.95) | Öfke: canı %30 altında +%35 |
+| Deli Dumrul | Ağır siklet | 1.25 | 0.83 | 122 | 90 (×0.85) | Balyoz: aparkat +%30 |
+| Gölge Gizem | Kaçak | 0.85 | 1.2 | 88 | 108 (×1.1) | Hayalet: kaçış beklemesi yok, kaçış yarı stamina |
+| Demir Çene Deniz | Dayanıklı kavgacı | 1.0 | 0.93 | 128 | 95 (×1.0) | Demir çene: sersemleme ×0.6 |
 
-- Dövüşe etkisi: güç hasarı çarpar; hız yumruğun tüm fazlarını hızlandırır; can/stamina üst sınırları ve yenilenme karakterden; kombo bonusu ve alınan sersemleme süresi karakterle çarpılır.
-- Görünüş: ten, saç stili (kısa, kel, mohikan, at kuyruğu, kıvırcık), sakal, gövde genişliği, şort rengi. Eldiven ve kemer köşe renginde (Kırmızı/Mavi) kalır; aynı karakteri iki oyuncu da seçebilir.
-- Seçim: telefonda lobide 6 kart (avatar, tip, 1–5 puan: güç, hız, dayanıklılık, nefes); seçim telefonda saklanır, bağlanınca ekrana gider (`karakter` mesajı). Telefonu olmayan köşe (klavye/CPU) için ekran lobisinde ◀ ▶. Lobide seçim değişince arkadaki 3D dövüşçü hemen değişir.
-- Ekran ve telefondaki can/stamina çubukları karakterin en yüksek değerine göre yüzde gösterir.
-- Testler: 93 birim testi (`tests/karakter.test.ts`), uçtan uca `araclar/karakter_testi.py` (iki telefon farklı karakter seçer, maç onlarla başlar; 6 karakterin ekran görüntüleri).
+- Yetenek devreye girince `ozel` olayı (KONTRA!, ÖFKE!, BALYOZ!) ekranda ve telefonda bildirim + tezahürat.
+- Görünüş: yeni saç stilleri (uzun, bandana) ve bıyık; eldiven ve kemer köşe renginde.
+- Telefonda 8 kart (★ özel yetenek adı) ve seçili karakterin açıklaması; ekran lobisinde "ad · tip · yetenek".
+- Testler: 98 birim testi (her yetenek ayrı test), `araclar/karakter_testi.py`.
 
 ### Doğrulanmayanlar
-- Denge (hangi karakter fazla güçlü) oynanışla ayarlanacak.
-- Kullanıcı gerçek dövüşçü isimleri istedi; izin/lisans gerektirdiği ve site herkese açık olduğu için kullanılmadı (bkz. KARARLAR).
+- Denge oynanışla ayarlanacak.
+- Kullanıcı gerçek UFC dövüşçülerinin isimlerini istedi; izin/lisans gerektirdiği ve site herkese açık olduğu için kullanılmadı, kullanıcı "rastgele, değişik olsun" dedi (bkz. KARARLAR).
 
 ## 8. aşama özeti
 - WebAudio sesler (darbe, blok, savurma, zil, seyirci, nakavt; V ile aç/kapat), raund açılış çekimi, ağır darbede yakın çekim, seyirci flaşları, darbe halkası, yüz kızarması, otomatik kalite.

@@ -30,7 +30,7 @@ export class Lobi {
       if (u.kose === null) u.kose = this.bosKose();
       return u;
     }
-    u = { cid, ad, kose: this.bosKose(), bagli: true, rtt: null, yol, sonSes: simdi, sensor: null, karakter: 'dengeli' };
+    u = { cid, ad, kose: this.bosKose(), bagli: true, rtt: null, yol, sonSes: simdi, sensor: null, karakter: 'pehlivan' };
     this.uyeler.set(cid, u);
     return u;
   }

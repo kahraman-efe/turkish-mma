@@ -41,7 +41,7 @@ export function lobiCiz(ag: EkranAgi, cpuAcik: boolean, karakterler: [KarakterId
     // Karakter: telefon varsa telefondan seçilir; yoksa ekrandaki ◀ ▶ ile.
     const k_ = KARAKTERLER[karakterler[k]];
     const sec = kart.querySelector<HTMLElement>('.karakter-sec')!;
-    sec.querySelector<HTMLElement>('.karakter-adi')!.innerHTML = `${k_.ad} <small>${k_.tip}</small>`;
+    sec.querySelector<HTMLElement>('.karakter-adi')!.innerHTML = `${k_.ad} <small>${k_.tip} · ${k_.ozelAd}</small>`;
     sec.classList.toggle('telefonda', !!u);
     sec.title = u ? 'Karakteri oyuncu telefonundan seçiyor' : '';
     kart.classList.toggle('dolu', !!u && u.bagli);

@@ -12,7 +12,7 @@ with sync_playwright() as p:
     g.on('pageerror', lambda e: hatalar.append(f'galeri: {e}'))
     g.goto(f'{taban}/ekran.html?yerel=1&oda=3131'); g.wait_for_timeout(1500)
     g.evaluate("document.querySelector('#lobi').classList.add('gizli')")
-    for i in range(3):
+    for i in range(4):
         g.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
         g.wait_for_timeout(600)
         g.screenshot(path=f'{out}-galeri-{i + 1}.png')
@@ -27,7 +27,7 @@ with sync_playwright() as p:
     ekran.on('pageerror', lambda e: hatalar.append(f'ekran: {e}'))
     ekran.goto(f'{taban}/ekran.html?yerel=1&oda=3232'); ekran.wait_for_timeout(1200)
     tel = []
-    for isim, kar in (('Efe', 'agir'), ('Can', 'cevik')):
+    for isim, kar in (('Efe', 'dev'), ('Can', 'golge')):
         t = ctx.new_page(); t.set_viewport_size({'width': 390, 'height': 844})
         t.on('pageerror', lambda e: hatalar.append(f'tel: {e}'))
         t.goto(f'{taban}/kumanda.html?yerel=1&oda=3232')
@@ -42,9 +42,9 @@ with sync_playwright() as p:
     ekran.click('#macBaslat'); ekran.wait_for_timeout(800)
     d = json.loads(ekran.evaluate("JSON.stringify(window.__mma.dovus().dovusculer.map(d => ({ad: d.ad, k: d.karakter.id, can: d.can})))"))
     print('maç:', d)
-    assert d[0]['k'] == 'agir' and d[1]['k'] == 'cevik', d
-    assert d[0]['can'] == 120 and d[1]['can'] == 88, d
-    assert 'Ağır Atlas' in kartlar[0] and 'Çevik Ece' in kartlar[1], kartlar
+    assert d[0]['k'] == 'dev' and d[1]['k'] == 'golge', d
+    assert d[0]['can'] == 122 and d[1]['can'] == 88, d
+    assert 'Deli Dumrul' in kartlar[0] and 'Gölge Gizem' in kartlar[1], kartlar
     print('DOĞRULAMA: telefonlardan seçilen karakterler lobide göründü ve maç onlarla başladı ✓')
     print('konsol:', hatalar or 'temiz')
     b.close()

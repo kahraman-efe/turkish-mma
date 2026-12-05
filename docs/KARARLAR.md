@@ -36,3 +36,7 @@ Ek kurallar:
 | Sayı | 6 karakter |
 | Seçim yeri | Telefonda; telefonu olmayan köşe için ekranda ◀ ▶ |
 | Gerçek dövüşçüler | Kullanıcı gerçek isimler (ör. ünlü UFC dövüşçüleri) istedi. Gerçek kişilerin adı ve görünüşü izin/lisans gerektirir ve site herkese açık; bu yüzden kullanılmadı. Karakterler kurgusal, tipleri gerçek dövüş stillerinden esinli. |
+
+## 2026-12-05 — Karakterler yenilendi
+
+Kullanıcı gerçek isim ısrarından sonra "rastgele yap, değişik olsun" dedi. 6 karakter yerine 8 kurgusal karakter yapıldı; her birine bir özel yetenek verildi (demir gard, seri katil, kontra, dirsek kroşe, öfke, balyoz, hayalet, demir çene). İsim ve tipler istenirse değiştirilebilir.

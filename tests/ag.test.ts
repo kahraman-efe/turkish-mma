@@ -86,7 +86,7 @@ describe('mesajlar', () => {
     expect(telefonMesajiMi({ t: 'pong', z: 12.5 })).toBe(true);
     expect(telefonMesajiMi({ t: 'sensor', durum: 'hazir', hz: 60 })).toBe(true);
     expect(telefonMesajiMi({ t: 'kac', yon: 'sol' })).toBe(true);
-    expect(telefonMesajiMi({ t: 'karakter', id: 'agir' })).toBe(true);
+    expect(telefonMesajiMi({ t: 'karakter', id: 'dev' })).toBe(true);
   });
 
   it('bozuk mesajları reddeder', () => {

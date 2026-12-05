@@ -200,6 +200,9 @@ export class EkranAgi {
       case 'kombo':
         bildir(o.kose, `${o.ad.toLocaleUpperCase('tr')} KOMBO!`, true);
         break;
+      case 'ozel':
+        bildir(o.kose, o.metin, true);
+        break;
       case 'tamBlok':
         bildir(o.savunan, 'TAM BLOK!', true);
         bildir(rakip(o.savunan), 'Tam bloklandın', false);

@@ -3,7 +3,7 @@
 
 import { YUMRUKLAR, toplamSure, type YumrukTuru } from './yumruklar';
 import { komboBul, type Kombo } from './kombolar';
-import { KARAKTERLER, type Karakter, type KarakterId } from './karakterler';
+import { KARAKTERLER, STANDART, type Karakter, type KarakterId } from './karakterler';
 
 export type Kose = 0 | 1; // 0 = Kırmızı, 1 = Mavi
 
@@ -66,6 +66,8 @@ export interface Dovuscu {
   sonDarbe: { tur: YumrukTuru; zaman: number; bloklandi: boolean } | null;
   /** Kombo tespiti için son atılan yumruklar. */
   sonYumruklar: { tur: YumrukTuru; zaman: number }[];
+  /** Öfke yeteneği bu maçta bildirildi mi. */
+  ofkeBildirildi: boolean;
   istatistik: Istatistik;
 }
 
@@ -79,6 +81,7 @@ export type Olay =
   | { tip: 'kacis'; kose: Kose; yon: Yon }
   | { tip: 'kacti'; kacan: Kose; tur: YumrukTuru }
   | { tip: 'kombo'; kose: Kose; ad: string }
+  | { tip: 'ozel'; kose: Kose; metin: string }
   | { tip: 'raundBitti'; raund: number }
   | { tip: 'raundBasladi'; raund: number }
   | { tip: 'nakavt'; kazanan: Kose }
@@ -137,11 +140,13 @@ export class Dovus {
   constructor(
     adlar: [string, string] = ['Kırmızı', 'Mavi'],
     ayar: Partial<MacAyari> = {},
-    karakterler: [KarakterId, KarakterId] = ['dengeli', 'dengeli'],
+    /** Verilmezse "standart" (tüm özellikleri 1, özel yeteneksiz; testler ve klavye varsayılanı). */
+    karakterler?: [KarakterId, KarakterId],
   ) {
     this.ayar = { ...VARSAYILAN_MAC, ...ayar };
     this.kalan = this.ayar.raundSuresi;
-    this.dovusculer = [yeniDovuscu(0, adlar[0], KARAKTERLER[karakterler[0]]), yeniDovuscu(1, adlar[1], KARAKTERLER[karakterler[1]])];
+    const k = (i: 0 | 1) => (karakterler ? KARAKTERLER[karakterler[i]] : STANDART);
+    this.dovusculer = [yeniDovuscu(0, adlar[0], k(0)), yeniDovuscu(1, adlar[1], k(1))];
   }
 
   get bitti(): boolean {
@@ -204,7 +209,7 @@ export class Dovus {
     if (!this.dovusSuruyor || d.aksiyon || d.kacis || d.sersem > 0 || d.kacisBekleme > 0) return false;
     d.kacis = { yon, t: 0 };
     d.gard = false;
-    d.stamina = Math.max(0, d.stamina - KACIS_STAMINA);
+    d.stamina = Math.max(0, d.stamina - (d.karakter.ozel === 'kacak' ? KACIS_STAMINA / 2 : KACIS_STAMINA));
     this.yay({ tip: 'kacis', kose, yon });
     return true;
   }
@@ -221,7 +226,7 @@ export class Dovus {
         d.kacis.t += dt;
         if (d.kacis.t >= KACIS_SURESI) {
           d.kacis = null;
-          d.kacisBekleme = KACIS_BEKLEME;
+          d.kacisBekleme = d.karakter.ozel === 'kacak' ? 0 : KACIS_BEKLEME;
           if (d.gardIstegi) this.gardAyarla(d.kose, true);
         }
       }
@@ -298,6 +303,27 @@ export class Dovus {
     }
   }
 
+  /** Özel yeteneklerin saldırı çarpanı (isabet hesaplanmadan önce; kontra için savunanın yumruğu henüz iptal edilmemişken). */
+  private ozelCarpan(saldiran: Dovuscu, savunan: Dovuscu, tur: YumrukTuru): { carpan: number; metin?: string } {
+    switch (saldiran.karakter.ozel) {
+      case 'dirsek':
+        return tur === 'solKrose' || tur === 'sagKrose' ? { carpan: 1.25 } : { carpan: 1 };
+      case 'balyoz':
+        return tur === 'solAparkat' || tur === 'sagAparkat' ? { carpan: 1.3, metin: 'BALYOZ!' } : { carpan: 1 };
+      case 'kontra':
+        return savunan.aksiyon && !savunan.aksiyon.sonuclandi && !savunan.gard ? { carpan: 1.5, metin: 'KONTRA!' } : { carpan: 1 };
+      case 'ofke':
+        if (saldiran.can < saldiran.karakter.maksCan * 0.3) {
+          const ilk = !saldiran.ofkeBildirildi;
+          saldiran.ofkeBildirildi = true;
+          return { carpan: 1.35, metin: ilk ? 'ÖFKE!' : undefined };
+        }
+        return { carpan: 1 };
+      default:
+        return { carpan: 1 };
+    }
+  }
+
   private sonuclandir(saldiran: Dovuscu, a: Aksiyon) {
     a.sonuclandi = true;
     const y = YUMRUKLAR[a.tur];
@@ -313,9 +339,11 @@ export class Dovus {
     }
 
     const bonus = (a.kombo?.bonus ?? 0) * saldiran.karakter.kombo;
-    const tamHasar = Math.round(y.hasar * a.carpan * saldiran.karakter.guc * (1 + bonus) * 10) / 10;
+    const ozel = this.ozelCarpan(saldiran, savunan, a.tur);
+    const tamHasar = Math.round(y.hasar * a.carpan * saldiran.karakter.guc * (1 + bonus) * ozel.carpan * 10) / 10;
+    const demirGard = savunan.karakter.ozel === 'demirGard';
     if (savunan.gard) {
-      if (this.zaman - savunan.gardZamani <= TAM_BLOK_PENCERESI) {
+      if (this.zaman - savunan.gardZamani <= (demirGard ? 300 : TAM_BLOK_PENCERESI)) {
         // Tam blok: hasar yok, saldırgan sersemler.
         savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: true };
         savunan.istatistik.tamBlok++;
@@ -325,7 +353,7 @@ export class Dovus {
         this.yay({ tip: 'tamBlok', savunan: savunan.kose, tur: a.tur });
         return;
       }
-      const hasar = Math.round(tamHasar * GARD_HASAR_ORANI * 10) / 10;
+      const hasar = Math.round(tamHasar * (demirGard ? GARD_HASAR_ORANI / 2 : GARD_HASAR_ORANI) * 10) / 10;
       savunan.can = Math.max(0, savunan.can - hasar);
       savunan.stamina = Math.max(0, savunan.stamina - tamHasar * 0.5);
       savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: true };
@@ -347,6 +375,7 @@ export class Dovus {
         ist.kombo++;
         this.yay({ tip: 'kombo', kose: saldiran.kose, ad: a.kombo.ad });
       }
+      if (ozel.metin) this.yay({ tip: 'ozel', kose: saldiran.kose, metin: ozel.metin });
       this.yay({ tip: 'isabet', saldiran: saldiran.kose, tur: a.tur, hasar: tamHasar });
     }
     if (savunan.can <= 0) {
@@ -375,6 +404,7 @@ function yeniDovuscu(kose: Kose, ad: string, karakter: Karakter): Dovuscu {
     sersem: 0,
     sonDarbe: null,
     sonYumruklar: [],
+    ofkeBildirildi: false,
     istatistik: { atilan: 0, isabet: 0, bloklanan: 0, kacilan: 0, hasar: 0, kombo: 0, tamBlok: 0, kacis: 0, enGuclu: 0 },
   };
 }

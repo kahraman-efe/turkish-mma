@@ -264,7 +264,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- Karakter seçimi
 
-let karakter: KarakterId = 'dengeli';
+let karakter: KarakterId = 'pehlivan';
 try {
   const kayitli = localStorage.getItem('tmma.karakter');
   if (karakterMi(kayitli)) karakter = kayitli;
@@ -280,14 +280,16 @@ function karakterleriCiz() {
     const p = puanlar(k);
     const cubuk = (ad: string, n: number) =>
       `<div class="puan"><span>${ad}</span><i>${'<b></b>'.repeat(n)}${'<b class="bos"></b>'.repeat(5 - n)}</i></div>`;
-    return `<button class="karakter-kart${id === karakter ? ' secili' : ''}" data-id="${id}">
+    return `<button class="karakter-kart${id === karakter ? ' secili' : ''}" data-id="${id}" title="${k.ozelAciklama}">
       <div class="avatar" style="background:${hex(k.gorunum.ten)}"><span style="background:${hex(k.gorunum.sac)}" class="sac ${k.gorunum.sacStili}"></span>${
         k.gorunum.sakal ? `<span class="sakal" style="background:${hex(k.gorunum.sac)}"></span>` : ''
       }</div>
-      <div class="kart-yazi"><b>${k.ad}</b><small>${k.tip}</small>
+      <div class="kart-yazi"><b>${k.ad}</b><small>${k.tip}</small><em class="ozel">★ ${k.ozelAd}</em>
       ${cubuk('Güç', p.guc)}${cubuk('Hız', p.hiz)}${cubuk('Dayanıklılık', p.dayaniklilik)}${cubuk('Nefes', p.nefes)}</div>
     </button>`;
   }).join('');
+  const secili = KARAKTERLER[karakter];
+  $('#ozelAciklama').innerHTML = `<b>${secili.ad}</b> · ${secili.aciklama} <b>★ ${secili.ozelAd}:</b> ${secili.ozelAciklama}`;
   for (const b of liste.querySelectorAll<HTMLButtonElement>('.karakter-kart')) {
     b.addEventListener('click', () => {
       karakter = b.dataset.id as KarakterId;

@@ -54,10 +54,12 @@ with sync_playwright() as p:
     ekran.screenshot(path=f'{out}-4-mac.png')
     tel[1].bring_to_front(); tel[1].wait_for_timeout(500)
     tel[1].screenshot(path=f'{out}-5-tel-mac.png')
-    beklenen = (100 - 8 - 4, 100 - 11 * 0.2)  # cross + jab isabet, kroşe gardda
+    # Hasar karaktere göre değişir; burada sayıları doğrularız (hasar formülü birim testlerinde).
     can = json.loads(d)
-    assert can[0]['ist']['atilan'] == 3, 'üç yumruk atılmalıydı'
-    assert abs(can[1]['can'] - (100 - 8 - 4 - 2.2)) < 0.01, f"Can'ın canı yanlış: {can[1]['can']}"
+    ist = can[0]['ist']
+    assert ist['atilan'] == 3, 'üç yumruk atılmalıydı'
+    assert ist['isabet'] == 2 and ist['bloklanan'] == 1, ist
+    assert can[1]['can'] < 120 and ist['hasar'] > 0, can
     print('DOĞRULAMA: 3 yumruk, 2 isabet + 1 gardda blok ✓')
     print('\n'.join(hatalar) or 'konsol temiz')
     b.close()

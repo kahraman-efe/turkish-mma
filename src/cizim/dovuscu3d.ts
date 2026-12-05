@@ -148,7 +148,7 @@ export class Dovuscu3D {
 
   constructor(
     readonly kose: Kose,
-    readonly karakterId: KarakterId = 'dengeli',
+    readonly karakterId: KarakterId = 'pehlivan',
   ) {
     const g = KARAKTERLER[karakterId].gorunum;
     const ten = toonMalzeme(g.ten);
@@ -205,7 +205,7 @@ export class Dovuscu3D {
     kafaTop.castShadow = true;
     // Saç stili
     const sacParcalari: THREE.Object3D[] = [];
-    if (g.sacStili === 'kisa' || g.sacStili === 'atkuyrugu') {
+    if (g.sacStili === 'kisa' || g.sacStili === 'atkuyrugu' || g.sacStili === 'uzun' || g.sacStili === 'bandana') {
       const kapak = new THREE.Mesh(new THREE.SphereGeometry(0.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), sac);
       kapak.position.y = 0.025;
       kapak.rotation.x = -0.25;
@@ -219,6 +219,33 @@ export class Dovuscu3D {
       toka.position.set(0, 0.075, -0.15);
       toka.rotation.x = 1.2;
       sacParcalari.push(kuyruk, toka);
+    }
+    if (g.sacStili === 'uzun') {
+      // Omuzlara inen saç: başın arkasında yassı kapsül
+      const arka = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.16, 4, 12), sac);
+      arka.scale.set(1.15, 1, 0.55);
+      arka.position.set(0, -0.06, -0.09);
+      sacParcalari.push(arka);
+    }
+    if (g.sacStili === 'bandana') {
+      const bant = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.022, 8, 28), toonMalzeme(g.aksesuar ?? 0xd7263d));
+      bant.rotation.x = Math.PI / 2 - 0.25;
+      bant.position.set(0, 0.06, 0.005);
+      bant.scale.set(1, 1.04, 1);
+      const uc = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.015), toonMalzeme(g.aksesuar ?? 0xd7263d));
+      uc.position.set(0.03, 0.0, -0.17);
+      uc.rotation.z = 0.4;
+      sacParcalari.push(bant, uc);
+    }
+    if (g.biyik) {
+      const biyik = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.08, 4, 8), sac);
+      biyik.rotation.z = Math.PI / 2;
+      biyik.position.set(0, -0.038, 0.15);
+      const sol = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 4, 6), sac);
+      sol.position.set(0.05, -0.06, 0.142);
+      const sag = sol.clone();
+      sag.position.x = -0.05;
+      sacParcalari.push(biyik, sol, sag);
     }
     if (g.sacStili === 'mohikan') {
       const serit = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.28), sac);

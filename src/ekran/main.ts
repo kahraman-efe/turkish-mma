@@ -33,7 +33,7 @@ const arena = arenaOlustur(sahne);
 const efektler = new Efektler(sahne);
 
 // Telefonu olmayan köşeler için ekranda seçilen karakterler (klavye / bilgisayar rakibi).
-const ekranSecimi: [KarakterId, KarakterId] = ['dengeli', 'agir'];
+const ekranSecimi: [KarakterId, KarakterId] = ['pehlivan', 'dev'];
 const dovusculer3d: [Dovuscu3D, Dovuscu3D] = [new Dovuscu3D(0, ekranSecimi[0]), new Dovuscu3D(1, ekranSecimi[1])];
 function dovusculeriYerlestir() {
   dovusculer3d[0].kok.position.set(-DOVUS_MESAFESI / 2, 0, 0);
@@ -197,6 +197,10 @@ function olayIsle(o: Olay) {
       bildirimGoster(o.kose, `${o.ad.toLocaleUpperCase('tr')} KOMBO!`);
       heyecan = Math.min(1, heyecan + 0.2);
       break;
+    case 'ozel':
+      bildirimGoster(o.kose, o.metin);
+      heyecan = Math.min(1, heyecan + 0.25);
+      break;
     case 'raundBasladi':
       mesajGoster(`${o.raund}. RAUND`, 1400);
       acilisBaslangic = performance.now();
@@ -252,6 +256,7 @@ function sesCal(o: Olay) {
       ses.savurma();
       break;
     case 'kombo':
+    case 'ozel':
       ses.tezahurat(1, 0.6);
       break;
     case 'raundBasladi':

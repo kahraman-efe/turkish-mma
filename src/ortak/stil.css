@@ -1229,3 +1229,18 @@ body.lab {
 .puan i b.bos {
   background: rgba(255, 255, 255, 0.15);
 }
+.karakter-kart .ozel {
+  display: block;
+  font-style: normal;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #fbbf24;
+  margin: -2px 0 4px;
+}
+.avatar .sac.uzun {
+  height: 100%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 82% 100%, 82% 28%, 18% 28%, 18% 100%, 0 100%);
+}
+.avatar .sac.bandana {
+  height: 22%;
+}
