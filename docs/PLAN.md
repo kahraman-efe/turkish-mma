@@ -4,8 +4,8 @@
 |---|---|---|---|
 | 1 | 3D oktagon ve iki karakter | 1–2 gün | Bitti (2026-12-05) |
 | 2 | Telefon – bilgisayar bağlantısı (oda kodu, QR, lobi, gecikme) | 1 gün | Bitti (2026-12-05), telefonda denenecek |
-| 3 | Sensörlerin okunması (izin, kalibrasyon, canlı grafik, kayıt aracı) | 1 gün | Sırada |
-| 4 | Yumruk sınıflandırma (durum makinesi, kurallar, kayıtlarla testler) | 2–4 gün | |
+| 3 | Sensörlerin okunması (izin, kalibrasyon, canlı grafik, kayıt aracı) | 1 gün | Bitti (2026-12-05), telefonda denenecek |
+| 4 | Yumruk sınıflandırma (durum makinesi, kurallar, kayıtlarla testler) | 2–4 gün | Sırada (gerçek kayıtlar bekleniyor) |
 | 5 | Hareketlerin animasyona aktarılması | 1–2 gün | |
 | 6 | İki oyunculu sistem | 0.5–1 gün | |
 | 7 | Hasar, stamina, 3 raund, dinlenme, istatistik | 1–2 gün | |

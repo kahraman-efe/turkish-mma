@@ -35,13 +35,19 @@ src/ag/tasima.ts        bağlantı: PeerJS + MQTT + yerel (BroadcastChannel) tes
 src/ag/lobi.ts          köşe atama, yeniden bağlanma, oda kodu (saf mantık)
 src/ag/mesajlar.ts      mesaj tipleri ve doğrulama
 src/oyun/kontrol.ts     hareket + SOL → yumruk türü
-src/kumanda/main.ts     telefon kumandası: katılma, butonlar, durum, titreşim
+src/kumanda/main.ts     telefon kumandası: katılma, butonlar, sensör izni + kalibrasyon, hareket göstergesi, titreşim
+src/sensor/okuyucu.ts   DeviceMotion/Orientation okuma, iPhone izni, kalibrasyon toplama
+src/sensor/kalibrasyon.ts yerçekimi yönü, iOS/Android işaret tespiti, Hz, doğrusal ivme (saf mantık)
+src/sensor/kayit.ts     etiketli hareket kaydı ve JSON dosya biçimi (saf mantık)
+src/sensor/grafik.ts    canlı sensör grafiği (canvas)
+src/sensor/vektor.ts    küçük vektör yardımcıları
+sensor.html + src/sensorlab/main.ts  Sensör lab: izin, kalibrasyon, grafik, kayıt, indir
 src/ortak/stil.css      tüm sayfaların stilleri
 tests/                  vitest testleri
 .github/workflows/      test → derleme → GitHub Pages
 ```
 
-Planlanan klasörler: `src/sensor/` (3. aşama), `src/hareket/` (4. aşama).
+Planlanan klasör: `src/hareket/` (4. aşama, yumruk durum makinesi ve sınıflandırıcı).
 
 ## Dövüş mantığı (src/oyun/dovus.ts)
 
@@ -74,6 +80,7 @@ Planlanan klasörler: `src/sensor/` (3. aşama), `src/hareket/` (4. aşama).
 | Telefon → Ekran | `yumruk` | hareket (duz/krose/aparkat), sol |
 | Telefon → Ekran | `gard` | acik |
 | Telefon → Ekran | `pong` | z (ping'in zamanı) |
+| Telefon → Ekran | `sensor` | durum (kapali/acik/hazir/yok), hz |
 | Ekran → Telefon | `hosgeldin` | kose (0/1/null), ad, oda |
 | Ekran → Telefon | `faz` | lobi / mac / sonuc |
 | Ekran → Telefon | `ping` | z, gecikme (ekranın ölçtüğü ms) |
@@ -83,3 +90,10 @@ Planlanan klasörler: `src/sensor/` (3. aşama), `src/hareket/` (4. aşama).
 
 - Zaman aşımı: 5 sn ses yoksa "koptu"; lobide 20 sn sonra silinir.
 - Henüz yok: yumruk mesajına atış anı (`yas`) eklenip gecikme düzeltmesi yapılması.
+
+## Sensörler (src/sensor/)
+
+- Örnek: `{ t (ms), ivme [x,y,z] | null (yerçekimsiz), ivmeG [x,y,z] (yerçekimli), donus [alpha,beta,gamma] (°/s) }`, telefonun kendi eksenlerinde.
+- Kalibrasyon (gard pozisyonu, 2 sn): ortalama ivmeG → "yukarı"; deviceorientation'dan beklenen yukarı ile karşılaştırılır: benzerlik > 0.7 → işaret +1, < −0.7 → −1 (eski iOS), arası → 0 (bilinmiyor, +1 varsayılır). Ret sebepleri: < 20 örnek, |ivmeG| ortalaması 7–12.5 dışı, sallantı > 0.8 m/s², ortalama dönüş > 35 °/s.
+- "İleri" ekseni yerçekiminden bulunamaz; 4. aşamada ilk düz yumruklardan öğrenilecek.
+- Kayıt dosyası (`surum: 1`): `{ tarih, cihaz (userAgent), hz, kalibrasyon, kayitlar: [{ etiket, el, baslangic, ornekler: [[t, ax, ay, az, gx, gy, gz, ra, rb, rg], …] }] }`. `ax..az` cihaz vermiyorsa null.

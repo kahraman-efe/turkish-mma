@@ -26,6 +26,13 @@
       <h2 id="bekleBaslik">Ekrana bağlanılıyor…</h2>
       <p id="bekleYazi">Oda <b id="odaGoster"></b></p>
       <p class="baglanti" id="baglanti1"></p>
+      <div class="k-sensor">
+        <button id="sensorDugmesi" class="buton mavi">Sensörleri aç</button>
+        <button id="kalibreDugmesi" class="buton ikincil gizli">Kalibre et</button>
+        <div class="ilerleme gizli" id="kalibreCubugu"><div id="kalibreIlerleme"></div></div>
+        <p id="sensorDurumu" class="durum">Telefonu sallayarak yumruk atmak için sensörleri aç ve gard pozisyonunda kalibre et.</p>
+        <a class="kucuk-link" href="./sensor.html" target="_blank" rel="noopener">Sensör lab: yumruklarını kaydet</a>
+      </div>
     </section>
 
     <!-- 3) Maç kumandası -->
@@ -42,6 +49,12 @@
         </div>
         <div class="k-can rakip"><div class="dolu" id="rakipCan"></div></div>
       </header>
+
+      <div class="k-hareket">
+        <span>HAREKET</span>
+        <div class="k-hareket-cubuk"><div id="hareketCubugu"></div><i id="hareketTepe"></i></div>
+        <span id="sensorKisa">sensör kapalı</span>
+      </div>
 
       <div class="k-yumruklar">
         <button class="k-dugme" data-hareket="duz">DÜZ<small>jab / cross</small></button>

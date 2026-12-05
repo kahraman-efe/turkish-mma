@@ -2,41 +2,38 @@
 
 Son güncelleme: 2026-12-05
 
-## Şu anki aşama: 2. aşama tamamlandı (telefon – bilgisayar bağlantısı)
+## Şu anki aşama: 3. aşama tamamlandı (sensörlerin okunması)
 
-### 2. aşamada bitenler
-- `src/ag/tasima.ts`: PeerJS (doğrudan) ve MQTT (aktarma, 3 halka açık sunucu) aynı anda denenir; önce bağlanan kullanılır, doğrudan yol açılınca ona geçilir. `?yerel=1` ile aynı tarayıcıda BroadcastChannel test modu.
-- `src/ag/lobi.ts`: ilk iki telefon Kırmızı/Mavi köşeye, sonrakiler izleyici. Aynı telefon (sekme kimliği) yeniden bağlanınca köşesini korur. 4 haneli oda kodu; kod doluysa yenisi üretilir.
-- `src/ag/mesajlar.ts`: mesaj tipleri ve doğrulama (bozuk mesajlar reddedilir), isim temizleme.
-- `src/oyun/kontrol.ts`: DÜZ/KROŞE/APARKAT + SOL → 6 yumruk türü (telefon sağ elde varsayımı).
-- Ekran lobisi: QR, oda kodu, köşe kartları (isim, bağlantı yolu, gecikme), "Maçı başlat", "Telefonsuz dene (klavye)". Telefonu olmayan Mavi köşeyi bilgisayar oynar (C ile kapatılır). Maç sonunda Enter rövanş, Esc lobi.
-- Ekran her saniye ping gönderir; 5 sn ses gelmeyen telefon "koptu" sayılır, lobide 20 sn sonra silinir. Maç sırasında köşesi korunur.
-- Telefon kumandası: katılma (isim + gerekirse oda kodu; katılınca yazı alanı silinir), köşe rozeti, bağlantı ve gecikme göstergesi, can çubukları, DÜZ/KROŞE/APARKAT, basılı tutulan SOL ve GARD, darbe alınca titreşim (Android) + ekran flaşı, sonuç yazısı, ekranın kararmaması (Wake Lock).
-- Testler: 26 birim testi + `araclar/uctan_uca.py` (ekran + iki kumanda, yerel mod).
-
-- Lobide köşe boşalınca bekleyen izleyici telefon kendiliğinden o köşeye geçer.
+### 3. aşamada bitenler
+- `src/sensor/okuyucu.ts`: DeviceMotion + DeviceOrientation okuma, iPhone izin akışı (`requestPermission`, dokunuş içinde), HTTPS kontrolü, "veri geliyor mu" testi (masaüstünde sensör yok uyarısı).
+- `src/sensor/kalibrasyon.ts` (saf mantık): gard pozisyonunda 2 sn sabit tutma → yerçekimi yönü ("yukarı"), örnekleme hızı, sallantı kontrolü; deviceorientation ile karşılaştırarak **iOS/Android ivme işaret farkı** tespiti ve düzeltmesi; cihaz vermiyorsa yerçekimini süzerek doğrusal ivme hesabı.
+- `src/sensor/kayit.ts`: etiketli hareket kaydı (düz/kroşe/aparkat/yumruk değil × sağ/sol), basmadan önceki 400 ms da kayda girer, en uzun 4 sn, JSON dosya biçimi (`surum: 1`, satır başına `[t, ivme xyz, ivmeG xyz, dönüş abg]`).
+- `sensor.html` — **Sensör lab**: izin, kalibrasyon, canlı grafik (x/y/z ivme + dönüş), Hz, en yüksek ivme/dönüş, KAYDET (basılı tut), kayıt sayıları, sonuncuyu sil, indir/paylaş.
+- Kumanda: bekleme ekranında "Sensörleri aç" → "Kalibre et" (3-2-1 + 2 sn), maç ekranında hareket göstergesi; ekrana `sensor` mesajı, lobideki köşe kartında "sensör hazır · 60 Hz".
+- Testler: 43 birim testi; `araclar/sensor_lab.py` ve `araclar/kumanda_sensor.py` yapay sensör olaylarıyla uçtan uca.
 
 ### Doğrulananlar
-- Birim testleri, tip kontrolü, derleme.
-- Yerel modda uçtan uca: iki telefon doğru köşelere oturuyor, maç başlıyor, SOL+DÜZ = jab, DÜZ = cross, gardda blok doğru hesaplanıyor, konsol temiz.
-- Gerçek internet üzerinden (yayındaki site, kullanıcının bilgisayarındaki tarayıcı, iki sekme): doğrudan yol (PeerJS) bağlandı, gecikme ~4 ms. Sadece MQTT'ye zorlanan kumanda da bağlandı; gecikme ilk sürümde ~560 ms idi, sunucular aynı anda denenince ~270–340 ms (broker.emqx.io kazandı). Yedek yol dövüş için yavaş; asıl hedef aynı Wi-Fi'da doğrudan yol.
+- Yapay sensör olaylarıyla (headless Chrome): kalibrasyon normal ve ters işaretli cihazda doğru, ~60 Hz ölçülüyor, yumruk kaydı tepe ivmeyi yakalıyor, ekran sensör durumunu gösteriyor, konsol temiz.
 
-### Doğrulanmayanlar
-- Gerçek telefonlarla deneme (kullanıcı yapacak).
-- Gerçek ağda gecikme değerleri, okul/misafir Wi-Fi'da P2P'nin açılıp açılmadığı.
-- iPhone'da Wake Lock (iOS 16.4+ gerekir) ve titreşim yokluğu.
+### Doğrulanmayanlar (gerçek telefon gerekiyor)
+- Gerçek iPhone ve Android'de izin akışı, örnekleme hızı, işaret tespiti.
+- Gard pozisyonunda 0.8 m/s² sallantı sınırının gerçek elde makul olup olmadığı.
+- Paylaş/indir düğmesinin iPhone'da dosyayı kaydedip kaydetmediği.
 
 ### Kullanıcının deneyeceği
-1. Bilgisayarda https://kahraman-efe.github.io/turkish-mma/ekran.html aç.
-2. Telefonla QR'ı okut, ismini yazıp Katıl'a bas. Ekranda Kırmızı köşede ismin görünmeli.
-3. İkinci telefonla aynısını yap (ya da Mavi'yi bilgisayara bırak) → Maçı başlat.
-4. Telefondaki DÜZ/KROŞE/APARKAT butonları yumruk attırmalı, SOL basılıyken sol el, GARD basılıyken gard.
-5. Köşe kartındaki "doğrudan/aktarma · ms" değerini not et.
+1. Telefonda https://kahraman-efe.github.io/turkish-mma/sensor.html aç → Sensörleri aç → Kalibre et. Çıkan Hz ve "ivme işareti" değerini not et.
+2. Telefon sağ yumruğunda, her hareketten 10'ar kayıt: Düz, Kroşe, Aparkat (sağ el), birkaç tane de "Yumruk değil" (telefonu cebe koyma, sallama, yürüme). İstersen SOL butonu senaryosu için sol el kayıtları.
+3. "Kayıtları indir" → dosyayı bana gönder (sohbete ekle). 4. aşamada yumruk tanıma bu kayıtlarla ayarlanacak ve teste dönüşecek.
 
-## Sıradaki: 3. aşama — sensörlerin okunması
-1. Kumandada sensör izni (iOS butonu), 3 sn kalibrasyon (gard pozisyonu), canlı sensör grafiği.
-2. Sensör kayıt aracı: yumruk türü seçilip hareket kaydedilir, etiketli dosya olarak indirilir (testler için).
-3. Örnekleme hızı ve eksen farklarının (iOS/Android) ölçülmesi.
+## Sıradaki: 4. aşama — yumruk sınıflandırma
+1. Kayıtlardan "ileri" ekseninin öğrenilmesi (ilk düz yumruklar) ve dövüşçü eksenine dönüşüm.
+2. Durum makinesi: hazır → başlangıç → vuruş → toparlanma; süre penceresi, başlangıç pozisyonu şartı, bekleme süresi.
+3. Kural tabanlı sınıflandırıcı (düz/kroşe/aparkat) + güven puanı; kayıtlarla otomatik testler.
+4. Kumandada sensörle yumruk → `yumruk` mesajı (güç ve güvenle).
+
+## 2. aşama özeti
+- PeerJS + MQTT (3 sunucu yarışır) + yerel test modu; lobi, QR, köşe atama, yeniden bağlanma, izleyici yerleştirme; butonlu kumanda.
+- Gerçek internette doğrudan yol ~4 ms (aynı bilgisayar), MQTT yedek yol ~270–340 ms.
 
 ## Bilinen eksikler / fikirler
 - Dövüşçüler sabit mesafede duruyor; hareket (ileri/geri) yok.

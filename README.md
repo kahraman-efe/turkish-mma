@@ -4,7 +4,9 @@ Telefonunu dövüş kumandasına çeviren, tarayıcıda çalışan 3D MMA oyunu.
 
 **Oyna:** https://kahraman-efe.github.io/turkish-mma/
 
-> Durum: 2. aşama. Telefonlar QR ile bağlanıp butonlarla dövüşebiliyor. Telefonu sallayarak yumruk atma sıradaki aşamalarda.
+> Durum: 3. aşama. Telefonlar QR ile bağlanıp butonlarla dövüşebiliyor; sensörler okunuyor ve kalibre ediliyor. Telefonu sallayarak yumruk atma 4. aşamada.
+>
+> [Sensör lab](https://kahraman-efe.github.io/turkish-mma/sensor.html): telefonunun sensörlerini dene ve yumruklarını kaydet.
 
 ## Nasıl oynanır
 

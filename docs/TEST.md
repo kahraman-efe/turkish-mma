@@ -38,6 +38,17 @@ python3 araclar/uctan_uca.py http://localhost:8765 /tmp/goruntu/c
 `?yerel=1` ile ekran ve iki kumanda aynı tarayıcıda BroadcastChannel üzerinden konuşur (internet gerekmez). Betik iki telefonla katılır, maçı başlatır, cross + jab + gardlı rakibe kroşe attırır ve canları doğrular.
 Dikkat: arka plandaki sekmede tarayıcı animasyonu yavaşlatır; betik her basıştan sonra ekran sekmesini öne alır.
 
+## Yapay sensör olaylarıyla
+
+Bilgisayarda hareket sensörü yok; betikler sayfaya `DeviceMotionEvent` / `DeviceOrientationEvent` olaylarını 60 Hz'de gönderir (telefon dik, yerçekimi +y).
+
+```bash
+python3 araclar/sensor_lab.py http://localhost:8765 /tmp/goruntu/f       # lab: kalibrasyon (normal + ters işaret), yumruk kaydı
+python3 araclar/kumanda_sensor.py http://localhost:8765 /tmp/goruntu/g   # kumanda: kalibrasyon → ekranda "sensör hazır", hareket göstergesi
+```
+
+`tests/sensor.test.ts`: duruştan yukarı yönü, kalibrasyon (işaret tespiti, sallantı reddi), doğrusal ivme, kayıt tutucu (ön tampon, en uzun süre, dosya biçimi).
+
 ## Bağlantı yolunu zorlamak
 
 Kumanda adresine `&yol=mqtt` eklenirse sadece MQTT aktarma, `&yol=p2p` eklenirse sadece doğrudan bağlantı kullanılır. Yedek yolu denemek için kullanılır.

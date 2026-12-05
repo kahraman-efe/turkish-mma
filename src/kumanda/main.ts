@@ -1,7 +1,11 @@
-// Telefon kumandası (2. aşama: butonlu). Sensörle yumruk algılama 3–4. aşamada eklenecek.
+// Telefon kumandası. 3. aşama: sensör izni, kalibrasyon ve hareket göstergesi.
+// Yumruklar şimdilik butonlarla atılıyor; sensörle yumruk tanıma 4. aşamada.
 import '../ortak/stil.css';
 import { kumandaBaglan, type KumandaBaglantisi, type Yol } from '../ag/tasima';
-import { ekranMesajiMi, isimTemizle, type Hareket } from '../ag/mesajlar';
+import { ekranMesajiMi, isimTemizle, type Hareket, type SensorDurumu } from '../ag/mesajlar';
+import { SensorOkuyucu, izinIste, izinMesaji } from '../sensor/okuyucu';
+import { DogrusalIvme, type Kalibrasyon } from '../sensor/kalibrasyon';
+import { uzunluk } from '../sensor/vektor';
 import { odaKoduGecerliMi } from '../ag/lobi';
 import type { Kose } from '../oyun/dovus';
 
@@ -84,6 +88,7 @@ function baglan() {
     {
       yolAcildi: (yol) => {
         baglanti?.gonder({ t: 'merhaba', cid, ad });
+        sensorGonder();
         baglantiYaz(yol);
       },
       mesaj: mesajAl,
@@ -221,6 +226,105 @@ basiliTut(
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// ---------------------------------------------------------------- Sensörler
+
+const okuyucu = new SensorOkuyucu();
+let sensorDurumu: SensorDurumu = 'kapali';
+let kalibrasyon: Kalibrasyon | null = null;
+let dogrusal = new DogrusalIvme();
+let hareket = 0;
+let hareketTepe = 0;
+const ornekZamanlari: number[] = [];
+
+function olculenHz(): number {
+  return Math.max(0, ornekZamanlari.length - 1);
+}
+
+function sensorGonder() {
+  baglanti?.gonder({ t: 'sensor', durum: sensorDurumu, hz: kalibrasyon?.hz ?? olculenHz() });
+}
+
+function sensorYaz(metin: string, tur: '' | 'tamam' | 'hata' = '') {
+  const d = $('#sensorDurumu');
+  d.textContent = metin;
+  d.className = 'durum ' + tur;
+  const kisa =
+    sensorDurumu === 'hazir'
+      ? `sensör hazır · ${kalibrasyon?.hz ?? olculenHz()} Hz`
+      : sensorDurumu === 'acik'
+        ? 'kalibre edilmedi'
+        : sensorDurumu === 'yok'
+          ? 'sensör yok'
+          : 'sensör kapalı';
+  $('#sensorKisa').textContent = kisa;
+}
+
+okuyucu.dinle((o) => {
+  const a = dogrusal.hesapla(o);
+  hareket = uzunluk(a);
+  hareketTepe = Math.max(hareketTepe, hareket);
+  ornekZamanlari.push(o.t);
+  while (ornekZamanlari.length > 1 && o.t - ornekZamanlari[0]! > 1000) ornekZamanlari.shift();
+});
+
+function hareketCiz() {
+  hareketTepe = Math.max(0, hareketTepe - 0.4);
+  $('#hareketCubugu').style.width = `${Math.min(100, (hareket / 30) * 100)}%`;
+  $('#hareketTepe').style.left = `${Math.min(99, (hareketTepe / 30) * 100)}%`;
+  requestAnimationFrame(hareketCiz);
+}
+requestAnimationFrame(hareketCiz);
+
+$('#sensorDugmesi').addEventListener('click', async () => {
+  const sonuc = await izinIste(); // iPhone: bu dokunuşun içinde istenmeli
+  if (sonuc !== 'verildi') {
+    sensorYaz(izinMesaji(sonuc), 'hata');
+    return;
+  }
+  okuyucu.baslat();
+  sensorYaz('Sensörler bekleniyor…');
+  if (!(await okuyucu.veriGeliyorMu(2000))) {
+    sensorDurumu = 'yok';
+    sensorYaz('Sensör verisi gelmiyor. Bu cihazda hareket sensörü olmayabilir; butonlarla oynayabilirsin.', 'hata');
+    sensorGonder();
+    return;
+  }
+  sensorDurumu = 'acik';
+  $('#sensorDugmesi').classList.add('gizli');
+  $('#kalibreDugmesi').classList.remove('gizli');
+  sensorYaz('Sensörler açık. Şimdi telefonu sağ yumruğunda tut, gard al ve Kalibre et\'e bas.');
+  sensorGonder();
+});
+
+$('#kalibreDugmesi').addEventListener('click', async () => {
+  const dugme = $<HTMLButtonElement>('#kalibreDugmesi');
+  const cubuk = $('#kalibreCubugu');
+  const dolgu = $('#kalibreIlerleme');
+  dugme.disabled = true;
+  cubuk.classList.remove('gizli');
+  dolgu.style.width = '0';
+  for (let i = 3; i > 0; i--) {
+    sensorYaz(`Gard pozisyonunu al… ${i}`);
+    titret(30);
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  sensorYaz('Kıpırdama…');
+  const sonuc = await okuyucu.kalibreEt((oran) => (dolgu.style.width = `${oran * 100}%`));
+  dugme.disabled = false;
+  if (!sonuc.tamam) {
+    sensorYaz(sonuc.sebep, 'hata');
+    dolgu.style.width = '0';
+    return;
+  }
+  kalibrasyon = sonuc.kal;
+  dogrusal = new DogrusalIvme(kalibrasyon.isaret === -1 ? -1 : 1);
+  sensorDurumu = 'hazir';
+  titret([40, 60, 40]);
+  dugme.textContent = 'Yeniden kalibre et';
+  sensorYaz(`Hazır · ${kalibrasyon.hz} Hz. Sensörle yumruk atma bir sonraki aşamada geliyor.`, 'tamam');
+  sensorGonder();
+});
+
 // ---------------------------------------------------------------- Yardımcılar
 
 function titret(desen: number | number[]) {
@@ -255,7 +359,13 @@ document.addEventListener('visibilitychange', () => {
 // Testler için
 declare global {
   interface Window {
-    __kumanda: { kose: () => Kose | null; faz: () => string; yol: () => Yol | null; sunucu: () => string };
+    __kumanda: {
+      kose: () => Kose | null;
+      faz: () => string;
+      yol: () => Yol | null;
+      sunucu: () => string;
+      sensor: () => { durum: SensorDurumu; kalibrasyon: Kalibrasyon | null; hareket: number };
+    };
   }
 }
 window.__kumanda = {
@@ -263,4 +373,5 @@ window.__kumanda = {
   faz: () => faz,
   yol: () => baglanti?.yol() ?? null,
   sunucu: () => baglanti?.sunucu() ?? '',
+  sensor: () => ({ durum: sensorDurumu, kalibrasyon, hareket }),
 };

@@ -9,7 +9,11 @@ export type TelefondanMesaj =
   | { t: 'merhaba'; cid: string; ad: string }
   | { t: 'yumruk'; hareket: Hareket; sol: boolean; guc?: number }
   | { t: 'gard'; acik: boolean }
-  | { t: 'pong'; z: number };
+  | { t: 'pong'; z: number }
+  | { t: 'sensor'; durum: SensorDurumu; hz: number };
+
+/** Telefonun sensör durumu: kapalı (izin yok), açık (veri geliyor), hazır (kalibre edildi), yok (cihazda sensör yok). */
+export type SensorDurumu = 'kapali' | 'acik' | 'hazir' | 'yok';
 
 export type EkrandanMesaj =
   | { t: 'hosgeldin'; kose: Kose | null; ad: string; oda: string }
@@ -31,6 +35,8 @@ export function telefonMesajiMi(x: unknown): x is TelefondanMesaj {
       return typeof m.acik === 'boolean';
     case 'pong':
       return typeof m.z === 'number';
+    case 'sensor':
+      return (m.durum === 'kapali' || m.durum === 'acik' || m.durum === 'hazir' || m.durum === 'yok') && typeof m.hz === 'number';
     default:
       return false;
   }

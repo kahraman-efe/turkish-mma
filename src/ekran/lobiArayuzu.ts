@@ -48,7 +48,16 @@ export function lobiCiz(ag: EkranAgi, cpuAcik: boolean) {
         bilgi.textContent = 'Bağlantı koptu, yeniden bağlanıyor…';
       } else {
         const ms = u.rtt === null ? '…' : `${Math.round(u.rtt)} ms`;
-        bilgi.innerHTML = `<span class="ping ${pingSinifi(u.rtt)}"></span>${yolYazisi(u.yol)} · ${ms}`;
+        const s = u.sensor;
+        const sensor =
+          !s || s.durum === 'kapali'
+            ? 'sensör kapalı'
+            : s.durum === 'yok'
+              ? 'sensör yok'
+              : s.durum === 'hazir'
+                ? `sensör hazır · ${s.hz} Hz`
+                : `sensör açık · ${s.hz} Hz (kalibre edilmedi)`;
+        bilgi.innerHTML = `<span class="ping ${pingSinifi(u.rtt)}"></span>${yolYazisi(u.yol)} · ${ms} · ${sensor}`;
       }
     }
   }

@@ -83,6 +83,7 @@ describe('mesajlar', () => {
     expect(telefonMesajiMi({ t: 'yumruk', hareket: 'krose', sol: true })).toBe(true);
     expect(telefonMesajiMi({ t: 'gard', acik: false })).toBe(true);
     expect(telefonMesajiMi({ t: 'pong', z: 12.5 })).toBe(true);
+    expect(telefonMesajiMi({ t: 'sensor', durum: 'hazir', hz: 60 })).toBe(true);
   });
 
   it('bozuk mesajları reddeder', () => {
@@ -91,6 +92,7 @@ describe('mesajlar', () => {
     expect(telefonMesajiMi({ t: 'yumruk', hareket: 'duz' })).toBe(false);
     expect(telefonMesajiMi({ t: 'merhaba', cid: '', ad: 'x' })).toBe(false);
     expect(telefonMesajiMi({ t: 'bilinmeyen' })).toBe(false);
+    expect(telefonMesajiMi({ t: 'sensor', durum: 'harika', hz: 60 })).toBe(false);
   });
 
   it('isimleri temizler', () => {

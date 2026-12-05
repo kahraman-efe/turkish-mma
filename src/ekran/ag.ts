@@ -113,6 +113,10 @@ export class EkranAgi {
       case 'gard':
         if (this.faz === 'mac' && u.kose !== null) this.olaylar.gard(u.kose, m.acik);
         break;
+      case 'sensor':
+        u.sensor = { durum: m.durum, hz: Math.round(m.hz) };
+        this.olaylar.lobiDegisti();
+        break;
     }
   }
 

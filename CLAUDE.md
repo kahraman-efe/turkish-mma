@@ -54,7 +54,8 @@ npm run build      # tip kontrolü + dist/ klasörüne derleme
 ```
 
 Ekranda klavye test modu: Kırmızı `Q W E R D F` + `A` gard, Mavi `U I O P J K` + `L` gard, `C` CPU aç/kapat, `Enter` yeni maç.
-Tarayıcı konsolunda `window.__mma` test yardımcıları var (yumruk at, duraklat, adım ilerlet).
+Tarayıcı konsolunda `window.__mma` (ekran), `window.__kumanda` (telefon) ve `window.__lab` (sensör lab) test yardımcıları var.
+Bilgisayarda sensör yok: sensör akışları `araclar/*.py` betiklerinde yapay DeviceMotion olaylarıyla denenir (`docs/TEST.md`).
 
 ## 7. Belgeler
 
