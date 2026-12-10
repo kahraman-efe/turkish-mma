@@ -11,7 +11,7 @@ export type YolDurumu = Partial<Record<Yol, 'bekliyor' | 'hazir' | 'hata'>>;
 
 export interface AgOlaylari {
   lobiDegisti(): void;
-  yumruk(kose: Kose, tur: YumrukTuru, guc?: number): void;
+  yumruk(kose: Kose, tur: YumrukTuru, guc?: number, gecikmeMs?: number): void;
   gard(kose: Kose, acik: boolean): void;
   kac(kose: Kose, yon: 'sol' | 'sag'): void;
 }
@@ -53,7 +53,7 @@ export class EkranAgi {
     this.baglanti = ekranBaslat(
       this.kod,
       {
-        mesaj: (cid, m, yol) => this.mesajAl(cid, m, yol),
+        mesaj: (cid, m, yol, anahtar) => this.mesajAl(cid, m, yol, anahtar),
         durum: (y) => {
           this.yollar = y;
           this.olaylar.lobiDegisti();
@@ -84,19 +84,21 @@ export class EkranAgi {
     for (const u of this.lobi.uyeler.values()) this.gonder(u, m);
   }
 
-  private mesajAl(cid: string, m: unknown, yol: Yol) {
+  private mesajAl(cid: string, m: unknown, yol: Yol, anahtar = '') {
     if (!telefonMesajiMi(m)) return;
     const simdi = performance.now();
     let u = this.lobi.uyeler.get(cid);
     if (m.t === 'merhaba') {
+      if (m.cid !== cid) return;
       const varsayilan = 'Oyuncu';
-      u = this.lobi.katil(cid, isimTemizle(m.ad, varsayilan), yol, simdi);
+      u = this.lobi.katil(cid, isimTemizle(m.ad, varsayilan), yol, simdi, anahtar) ?? undefined;
+      if (!u) return; // yanlış oturum anahtarıyla kimlik taklidi reddedildi
       this.gonder(u, { t: 'hosgeldin', kose: u.kose, ad: u.ad, oda: this.kod });
       this.gonder(u, { t: 'faz', faz: this.faz });
       this.olaylar.lobiDegisti();
       return;
     }
-    if (!u) return; // merhaba demeden mesaj gönderen telefon
+    if (!u || !this.lobi.anahtarGecerliMi(cid, anahtar)) return; // merhaba dememiş ya da anahtarı uyuşmayan telefon
     const kopuktu = !u.bagli;
     u.sonSes = simdi;
     u.bagli = true;
@@ -109,7 +111,11 @@ export class EkranAgi {
         break;
       }
       case 'yumruk':
-        if (this.faz === 'mac' && u.kose !== null) this.olaylar.yumruk(u.kose, hareketiYumrugaCevir(m.hareket, m.sol), m.guc);
+        if (this.faz === 'mac' && u.kose !== null) {
+          const agGecikmesi = u.rtt !== null ? Math.min(300, u.rtt / 2) : 0;
+          const toplamGecikme = Math.round((m.yas ?? 0) + agGecikmesi);
+          this.olaylar.yumruk(u.kose, hareketiYumrugaCevir(m.hareket, m.sol), m.guc, toplamGecikme);
+        }
         break;
       case 'gard':
         if (this.faz === 'mac' && u.kose !== null) this.olaylar.gard(u.kose, m.acik);

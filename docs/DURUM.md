@@ -1,6 +1,14 @@
 # Durum
 
-Son güncelleme: 2026-12-05
+Son güncelleme: 2026-12-11
+
+## Son güncelleme (2026-12-11): gecikme, seri yumruk tamponu, güvenlik, paket boyutu ve CPU zekâsı
+
+- **Erken yumruk bildirimi (`src/hareket/dedektor.ts`):** Önceden yumruk ancak kol geri çekilip ivme tamamen söndüğünde (~500–900 ms) bildiriliyordu. Artık ilk itme evresi biter bitmez (+ kroşe dönüşü için 80 ms, toplam ~150–250 ms) bildiriliyor; kolun geri çekilmesi yeni `geri` durumunda sessizce tüketiliyor. Bedeli: telefonu hızlıca sallamanın ilk itmesi 1 yumruk sayılabilir (devamında yumruk yağdırmaz). Testlerde doğrulandı, gerçek telefonda denenmedi.
+- **Seri yumruk tamponu ve gecikme telafisi (`src/oyun/dovus.ts`, `src/ekran/ag.ts`):** Toparlanmanın son 180 ms'sinde gelen yumruk düşürülmek yerine tampona alınıp mevcut yumruk biter bitmez başlatılıyor (hızlı 1-2 serileri kaybolmaz). Ayrıca telefon yumruk mesajına `yas` (vuruş başlangıcından gönderime geçen ms) ekliyor; ekran `yas + RTT/2` kadar süreyi yumruğun hazırlık diliminden düşerek ağ ve algılama gecikmesini telafi ediyor (en çok 140 ms ve hazırlığın %70'i).
+- **Oturum anahtarı ve hafif kumanda (`src/ag/lobi.ts`, `src/ag/tasima.ts`):** Her telefon sekmesi gizli bir oturum anahtarı (`tmma.anahtar`) üretip zarf içinde gönderir; açık MQTT kanalında `cid` görülse bile başka bir istemcinin aynı oyuncu adına mesaj atması veya köşeyi çalması engellendi. PeerJS ve MQTT dinamik `import()` ile ayrıldı; kumandanın başlangıç paketi ~127 KB gzip'ten ~13 KB gzip'e indi (P2P bağlanırsa 100 KB'lık MQTT hiç indirilmez).
+- **CPU zorluk seviyeleri (`src/oyun/cpu.ts`, `src/ekran/main.ts`):** Kolay / Orta / Zor seviyeleri eklendi (ekranda `B` tuşuyla değiştirilir). CPU artık rakibin hazırlıktaki yumruğuna tam blok ya da kaçışla tepki veriyor, sersemleyen rakibi ağır yumrukla cezalandırıyor, kombo dizileri kuruyor ve staminası azaldığında nefesleniyor.
+- **Doğrulanmayanlar:** Erken yumruk bildirimi ve gecikme telafisi testlerde geçti, gerçek telefonda henüz denenmedi.
 
 ## Son düzeltme (2026-12-05): gerçek telefonda yumruklar algılanmıyordu
 
@@ -50,13 +58,11 @@ Kullanıcı ilk gerçek denemede (antrenman) "zar zor 1 tane algıladı" dedi. M
 - Gerçek internette doğrudan yol ~4 ms (aynı bilgisayar), MQTT yedek yol ~270–340 ms.
 
 ## Sıradaki
-- Kullanıcı antrenmanı telefonda deneyip `antrenman-kayitlari-*.json` gönderecek → `tests/kayitlar/`'a koy, `npm test` doğruluk tablosuna bak, eşikleri ayarla.
-- Gecikme ölçümü (önerildi), CPU zorluk seviyesi, turnuva modu, ana ekrana ekleme (PWA).
-- 9. aşama: son test ve yayın kontrolleri (gerçek cihaz turu, gecikme ölçümü).
+- Kullanıcı antrenmanı ve maçı telefonda deneyip `antrenman-kayitlari-*.json` gönderecek → `tests/kayitlar/`'a koy, `npm test` doğruluk tablosuna bak, eşikleri gerçek veriye göre ayarla.
+- Turnuva modu, dövüşçü ileri/geri adımlama, ana ekrana ekleme (PWA).
+- 9. aşama: gerçek cihaz turu ve uçtan uca gecikme ölçümü.
 
 ## Bilinen eksikler / fikirler
+- Gerçek telefon sensör kayıtlarıyla (`tests/kayitlar/`) eşik kalibrasyonu henüz yapılmadı.
 - Dövüşçüler sabit mesafede duruyor; hareket (ileri/geri) yok.
-- Yumruk gecikme düzeltmesi (atış anına göre karar) henüz yok; telefon mesajı geldiği an işleniyor.
 - Sensörle yumrukta "SOL" butonu sadece etiket: hareketi yine telefonu tutan el yapar.
-- Kaçma, tam blok (parry), kombolar, stamina, 3 raund: sonraki aşamalar.
-- Ses yok (8. aşama).

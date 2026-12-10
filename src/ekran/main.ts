@@ -4,7 +4,7 @@
 import '../ortak/stil.css';
 import * as THREE from 'three';
 import { Dovus, DOVUS_MESAFESI, type Kose, type Olay, type Yon } from '../oyun/dovus';
-import { Cpu } from '../oyun/cpu';
+import { Cpu, ZORLUK_ADI, ZORLUK_SIRASI, type Zorluk } from '../oyun/cpu';
 import { YUMRUKLAR, type YumrukTuru } from '../oyun/yumruklar';
 import { arenaOlustur } from '../cizim/arena';
 import { Dovuscu3D } from '../cizim/dovuscu3d';
@@ -68,6 +68,7 @@ boyutla();
 let dovus = new Dovus(['Kırmızı', 'Mavi']);
 let cpu: Cpu | null = null;
 let cpuAcik = true; // Mavi köşede telefon yoksa bilgisayar oynar
+let cpuZorluk: Zorluk = 'orta';
 let faz: Faz = 'lobi';
 let olayAboneligi: () => void = () => {};
 let zamanOlcegi = 1;
@@ -96,11 +97,11 @@ const ag = new EkranAgi({
     if (!arayuzHazir) return;
     if (faz === 'lobi') {
       dovusculeriGuncelle(secilenKarakterler());
-      lobiCiz(ag, cpuAcik, secilenKarakterler());
+      lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
     }
     hudGuncelle();
   },
-  yumruk: (kose, tur, guc) => dovus.yumrukAt(kose, tur, guc),
+  yumruk: (kose, tur, guc, gecikmeMs) => dovus.yumrukAt(kose, tur, guc, gecikmeMs),
   gard: (kose, acik) => dovus.gardAyarla(kose, acik),
   kac: (kose, yon) => dovus.kac(kose, yon),
 });
@@ -117,7 +118,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('.karakter-sec butt
     const i = KARAKTER_SIRASI.indexOf(ekranSecimi[k]);
     ekranSecimi[k] = KARAKTER_SIRASI[(i + Number(b.dataset.yon) + KARAKTER_SIRASI.length) % KARAKTER_SIRASI.length]!;
     dovusculeriGuncelle(secilenKarakterler());
-    lobiCiz(ag, cpuAcik, secilenKarakterler());
+    lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
   });
 }
 
@@ -126,13 +127,13 @@ function telefonuVar(kose: Kose): boolean {
 }
 
 function cpuKur() {
-  cpu = cpuAcik && !telefonuVar(1) ? new Cpu(dovus, 1) : null;
+  cpu = cpuAcik && !telefonuVar(1) ? new Cpu(dovus, 1, Math.random, cpuZorluk) : null;
 }
 
 function yeniMac() {
   olayAboneligi();
   const ad0 = ag.lobi.koseSahibi(0)?.ad ?? 'Kırmızı';
-  const ad1 = ag.lobi.koseSahibi(1)?.ad ?? (cpuAcik ? 'Bilgisayar' : 'Mavi');
+  const ad1 = ag.lobi.koseSahibi(1)?.ad ?? (cpuAcik ? `Bilgisayar (${ZORLUK_ADI[cpuZorluk]})` : 'Mavi');
   const karakterler = secilenKarakterler();
   dovusculeriGuncelle(karakterler);
   dovus = new Dovus([ad0, ad1], {}, karakterler);
@@ -164,7 +165,7 @@ function lobiyeDon() {
   faz = 'lobi';
   ag.fazAyarla('lobi');
   lobiPaneli.classList.remove('gizli');
-  lobiCiz(ag, cpuAcik, secilenKarakterler());
+  lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
   hudGuncelle();
 }
 
@@ -172,7 +173,7 @@ document.querySelector('#macBaslat')!.addEventListener('click', () => yeniMac())
 document.querySelector('#klavyeyleOyna')!.addEventListener('click', () => yeniMac());
 window.setInterval(() => {
   ag.saniyelik();
-  if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler());
+  if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
   else hudGuncelle();
 }, 1000);
 window.setInterval(() => {
@@ -312,9 +313,16 @@ window.addEventListener('keydown', (e) => {
     sesDegistir();
     return;
   }
+  if (e.code === 'KeyB') {
+    cpuZorluk = ZORLUK_SIRASI[(ZORLUK_SIRASI.indexOf(cpuZorluk) + 1) % ZORLUK_SIRASI.length]!;
+    if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
+    else cpuKur();
+    hudGuncelle();
+    return;
+  }
   if (e.code === 'KeyC') {
     cpuAcik = !cpuAcik;
-    if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler());
+    if (faz === 'lobi') lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
     else {
       cpuKur();
       if (!cpu) dovus.gardAyarla(1, false);
@@ -407,10 +415,10 @@ function hudGuncelle() {
   const kontrol = (k: Kose) => {
     const u = ag.lobi.koseSahibi(k);
     if (u) return u.bagli ? `telefon (${u.ad})` : 'telefon (bağlantı koptu)';
-    if (k === 1 && cpuAcik) return 'bilgisayar';
+    if (k === 1 && cpuAcik) return `bilgisayar (${ZORLUK_ADI[cpuZorluk].toLocaleLowerCase('tr')})`;
     return 'klavye';
   };
-  cpuEtiketi.textContent = `Kırmızı: ${kontrol(0)} · Mavi: ${kontrol(1)} · C: bilgisayar rakibi ${cpuAcik ? 'açık' : 'kapalı'} · Esc: lobi`;
+  cpuEtiketi.textContent = `Kırmızı: ${kontrol(0)} · Mavi: ${kontrol(1)} · C: bilgisayar ${cpuAcik ? 'açık' : 'kapalı'} · B: zorluk · Esc: lobi`;
   if (dovus.sonuc) {
     const s = dovus.sonuc;
     const [a, b] = dovus.dovusculer;
@@ -555,7 +563,7 @@ function kare(simdi: number) {
 
 olayAboneligi = dovus.dinle(olayIsle);
 arayuzHazir = true;
-lobiCiz(ag, cpuAcik, secilenKarakterler());
+lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
 hudGuncelle();
 requestAnimationFrame(kare);
 
@@ -566,7 +574,7 @@ declare global {
       dovus: () => Dovus;
       yumruk: (k: Kose, t: YumrukTuru) => boolean;
       gard: (k: Kose, acik: boolean) => void;
-      cpu: (acik: boolean) => void;
+      cpu: (acik: boolean, zorluk?: Zorluk) => void;
       duraklat: (d: boolean) => void;
       adim: (ms: number) => void;
       basla: () => void;
@@ -587,9 +595,11 @@ window.__mma = {
   adim: (ms) => {
     for (let t = 0; t < ms; t += 10) dovus.ilerle(Math.min(10, ms - t));
   },
-  cpu: (acik) => {
+  cpu: (acik, zorluk) => {
     cpuAcik = acik;
+    if (zorluk) cpuZorluk = zorluk;
     if (faz !== 'lobi') cpuKur();
+    else lobiCiz(ag, cpuAcik, secilenKarakterler(), cpuZorluk);
     hudGuncelle();
   },
   basla: () => yeniMac(),

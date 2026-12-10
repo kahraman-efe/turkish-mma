@@ -32,13 +32,28 @@ describe('yumruk zamanlaması', () => {
     expect(d.dovusculer[1].can).toBe(MAKS_CAN - YUMRUKLAR.cross.hasar);
   });
 
-  it('yumruk bitmeden yenisi atılamaz, bitince atılabilir', () => {
+  it('yumruk başında yenisi atılamaz; toparlanma sonlarında (tampon penceresinde) sıraya alınır', () => {
     const d = new Dovus();
     expect(d.yumrukAt(0, 'jab')).toBe(true);
-    adimla(d, 50);
+    adimla(d, 50); // hazırlıkta tampon yok
     expect(d.yumrukAt(0, 'cross')).toBe(false);
-    adimla(d, toplamSure('jab'));
+    // Toparlanma sonuna yaklaşalım (jab toplam 320 ms; 200 ms'de kalan 120 ms <= 180 ms tampon penceresi)
+    adimla(d, 150);
     expect(d.yumrukAt(0, 'cross')).toBe(true);
+    expect(d.dovusculer[0].bekleyenYumruk?.tur).toBe('cross');
+    // Jab biter bitmez cross otomatik başlar ve 1-2 kombosu sayılır
+    adimla(d, 140);
+    expect(d.dovusculer[0].aksiyon?.tur).toBe('cross');
+    expect(d.dovusculer[0].aksiyon?.kombo?.ad).toBe('1-2');
+  });
+
+  it('gecikme telafisi yumruk hazırlığından düşer ama anında vuruşa geçirmez', () => {
+    const d = new Dovus();
+    d.yumrukAt(0, 'sagAparkat', undefined, 120); // hazırlık 200 ms, telafi min(140, 140, 120) = 120 ms
+    expect(d.dovusculer[0].aksiyon?.t).toBe(120);
+    expect(d.dovusculer[1].can).toBe(MAKS_CAN); // henüz vurmadı
+    adimla(d, 90); // 120 + 90 >= 200 ms hazırlık bitti
+    expect(d.dovusculer[1].can).toBe(MAKS_CAN - YUMRUKLAR.sagAparkat.hasar);
   });
 
   it('faz hesabı sınırlarda doğru', () => {
@@ -143,19 +158,41 @@ describe('nakavt', () => {
 });
 
 describe('bilgisayar rakibi', () => {
-  it('bir dakikada yumruk atar ve kurallara uyar', () => {
-    const d = new Dovus();
-    let tohum = 42;
-    const rastgele = () => {
+  const uretRastgele = (baslangic: number) => {
+    let tohum = baslangic;
+    return () => {
       tohum = (tohum * 1103515245 + 12345) % 2 ** 31;
       return tohum / 2 ** 31;
     };
-    const cpu = new Cpu(d, 1, rastgele);
+  };
+
+  it('bir dakikada yumruk atar ve kurallara uyar', () => {
+    const d = new Dovus();
+    const cpu = new Cpu(d, 1, uretRastgele(42));
     for (let t = 0; t < 60000 && !d.bitti; t += 16) {
       cpu.ilerle(16);
       d.ilerle(16);
     }
     expect(d.dovusculer[1].istatistik.atilan).toBeGreaterThanOrEqual(5);
     expect(d.dovusculer[0].can).toBeLessThan(MAKS_CAN);
+  });
+
+  it('zor CPU kolay CPU karşısında üstün gelir ve gelen yumruklara savunma yapar', () => {
+    let zorKazandi = 0;
+    let zorSavunma = 0;
+    for (let s = 1; s <= 12; s++) {
+      const d = new Dovus();
+      const kolay = new Cpu(d, 0, uretRastgele(s * 17), 'kolay');
+      const zor = new Cpu(d, 1, uretRastgele(s * 31 + 7), 'zor');
+      for (let t = 0; t < 180000 && !d.bitti; t += 16) {
+        kolay.ilerle(16);
+        zor.ilerle(16);
+        d.ilerle(16);
+      }
+      if (d.kazanan === 1) zorKazandi++;
+      zorSavunma += d.dovusculer[1].istatistik.tamBlok + d.dovusculer[1].istatistik.kacis;
+    }
+    expect(zorKazandi).toBeGreaterThanOrEqual(9); // 12 maçın en az 9'unu kazanır
+    expect(zorSavunma).toBeGreaterThanOrEqual(5); // gelen yumruklara aktif tepki verir
   });
 });

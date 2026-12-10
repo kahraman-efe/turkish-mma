@@ -18,20 +18,30 @@ const yerel = params.get('yerel') === '1';
 const sadeceYol = params.get('yol') === 'mqtt' ? 'mqtt' : params.get('yol') === 'p2p' ? 'p2p' : undefined;
 let oda = params.get('oda') ?? '';
 
-// Telefon kimliği: sekmeye özel (sayfa yenilense de aynı köşeye döner).
-function kimlik(): string {
+// Telefon kimliği ve gizli oturum anahtarı: sekmeye özel (sayfa yenilense de aynı köşeye döner).
+function rastgeleDize(boy = 12): string {
   try {
-    let c = sessionStorage.getItem('tmma.cid');
-    if (!c) {
-      c = Math.random().toString(36).slice(2, 12);
-      sessionStorage.setItem('tmma.cid', c);
-    }
-    return c;
+    const d = new Uint8Array(boy);
+    crypto.getRandomValues(d);
+    return Array.from(d, (b) => (b % 36).toString(36)).join('');
   } catch {
-    return Math.random().toString(36).slice(2, 12);
+    return Math.random().toString(36).slice(2, 2 + boy);
   }
 }
-const cid = kimlik();
+function oturumDegeri(ad: string, boy: number): string {
+  try {
+    let v = sessionStorage.getItem(ad);
+    if (!v) {
+      v = rastgeleDize(boy);
+      sessionStorage.setItem(ad, v);
+    }
+    return v;
+  } catch {
+    return rastgeleDize(boy);
+  }
+}
+const cid = oturumDegeri('tmma.cid', 10);
+const anahtar = oturumDegeri('tmma.anahtar', 16);
 
 let ad = '';
 try {
@@ -97,7 +107,7 @@ function baglan() {
       mesaj: mesajAl,
       koptu: () => baglantiYaz(null),
     },
-    { yerel, sadece: sadeceYol },
+    { yerel, sadece: sadeceYol, anahtar },
   );
   baglantiYaz(null);
   // Ekrandan ping gelmezse "koptu" göster.
@@ -439,7 +449,8 @@ function takipOlayi(o: TakipOlayi) {
       const ad = `${solBasili ? 'SOL ' : ''}${HAREKET_ADI[o.hareket]}`;
       algilananGoster(`${ad} · güç %${Math.round(o.guc * 100)}`, 'iyi');
       if (faz === 'mac') {
-        baglanti?.gonder({ t: 'yumruk', hareket: o.hareket, sol: solBasili, guc: o.guc, guven: o.guven });
+        const yas = Math.max(0, Math.min(1500, Math.round(performance.now() - o.vurus.t)));
+        baglanti?.gonder({ t: 'yumruk', hareket: o.hareket, sol: solBasili, guc: o.guc, guven: o.guven, yas });
         titret(25);
       }
       break;

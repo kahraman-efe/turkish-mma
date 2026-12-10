@@ -25,7 +25,7 @@ src/oyun/yumruklar.ts   yumruk türleri, zamanlama, hasar, menzil
 src/oyun/dovus.ts       Dovus sınıfı: saf dövüş mantığı, olaylar (yumruk, isabet, blok, nakavt)
 src/oyun/kombolar.ts    kombo listesi ve tanıma
 src/oyun/karakterler.ts 8 karakter + STANDART: özellikler, özel yetenek, görünüş, 1–5 puanlar
-src/oyun/cpu.ts         basit bilgisayar rakibi (test için; ara sıra kaçar)
+src/oyun/cpu.ts         bilgisayar rakibi: kolay/orta/zor zorluk, savunma refleksi, kombo ve fırsat cezası
 src/cizim/arena.ts      oktagon, kafes, ışıklar, seyirci
 src/cizim/dovuscu3d.ts  kodla üretilen çizgi film dövüşçü, IK kollar, yumruk yörüngeleri, tepkiler
 src/cizim/efektler.ts   darbe ışığı, ter damlaları, kamera sarsıntısı
@@ -83,13 +83,14 @@ Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarp
 
 - Ekran PeerJS kimliği: `turkishmma-v1-<oda>`. MQTT konuları: `turkishmma/v1/<oda>/e` (ekrana), `turkishmma/v1/<oda>/t/<cid>` (telefona).
 - Ekran üç MQTT sunucusunun hepsine bağlanır; telefon sırayla dener ve ilk bağlananı kullanır. Ekran cevabı, telefonun mesajının geldiği yoldan yollar (P2P açıksa P2P).
-- Her mesaj `{ c: cid, m: mesaj }` zarfında. `cid` telefon sekmesine özel (sessionStorage); yenilenen sayfa aynı köşeye döner.
+- Her mesaj `{ c: cid, k?: anahtar, m: mesaj }` zarfında. `cid` ve gizli `anahtar` telefon sekmesine özel (`sessionStorage`); yenilenen sayfa aynı köşeye döner, açık MQTT kanalında `cid` taklidi reddedilir.
+- PeerJS ve MQTT dinamik `import()` ile yüklenir; P2P hızlı bağlanırsa telefon büyük MQTT paketini hiç indirmez.
 - Mesajlar (`src/ag/mesajlar.ts`):
 
 | Yön | Mesaj | İçerik |
 |---|---|---|
 | Telefon → Ekran | `merhaba` | cid, ad (her yeni yol açıldığında tekrar gönderilir) |
-| Telefon → Ekran | `yumruk` | hareket (duz/krose/aparkat), sol |
+| Telefon → Ekran | `yumruk` | hareket (duz/krose/aparkat), sol, guc, guven, yas (ms) |
 | Telefon → Ekran | `gard` | acik |
 | Telefon → Ekran | `kac` | yon (sol/sag) |
 | Telefon → Ekran | `karakter` | id (her yeni yolda ve seçim değişince) |
@@ -104,7 +105,7 @@ Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarp
 | Ekran → Telefon | `sonuc` | kazandin, berabere, sebep |
 
 - Zaman aşımı: 5 sn ses yoksa "koptu"; lobide 20 sn sonra silinir.
-- Henüz yok: yumruk mesajına atış anı (`yas`) eklenip gecikme düzeltmesi yapılması.
+- Gecikme düzeltmesi ve seri tamponu: telefon yumruğun atışından gönderime kadar geçen süreyi (`yas`) yollar; ekran buna `RTT/2` ekleyip yumruk hazırlık süresinden telafi eder (en çok 140 ms ve hazırlığın %70'i). Toparlanmanın son 180 ms'sinde gelen seri yumruk tampona alınır ve yumruk biter bitmez ateşlenir.
 
 ## Sensörler (src/sensor/)
 
@@ -117,7 +118,7 @@ Hasar = yumruk hasarı × güç çarpanı (telefon 0.6–1.2) × yorgunluk çarp
 
 ```
 sensör örneği → doğrusal ivme + dönüş (°/s) + gard açısı
-   → YumrukDedektoru: hazır-değil ⇄ hazır → vuruş → bekleme
+   → YumrukDedektoru: hazır-değil ⇄ hazır → vuruş → (erken bildirim) geri → bekleme
    → Vurus { süre, tepe, itme yönü (zirveye kadar ortalama ivme), toplam dönüş, güç }
    → (öğrenme) IleriOgrenici: 3 düz yumruk → eksenler {yukarı, ileri, yan}
    → siniflandir(): itme · ileri / yan / yukarı, |dönüş · yukarı| (kroşe), |dönüş · yan| (aparkat) → puanlar → tür + güven
@@ -135,6 +136,7 @@ sensör örneği → doğrusal ivme + dönüş (°/s) + gard açısı
 | bekleme | 60 ms | vuruştan sonra |
 
 Yön ve dönüş sadece ilk itme evresinden hesaplanır (`itmeEvresi`: ivme ilk belirgin zirvesinden sonra %55'in altına inene kadar; dönüş +80 ms). Fren ve geri çekme ters yönde olduğu için dahil edilmez.
+Erken bildirim (`erken: true`, varsayılan): yumruk kolun geri çekilmesi beklenmeden ilk itme evresi + 80 ms sonunda (~150–250 ms) bildirilir; geri çekme `geri` durumunda tüketilir.
 Reddedilen hareket `sonRed` (zayıf / kısa / uzun) olarak tutulur; `durumYazisi.ts` bunu oyuncuya anlatır.
 | MIN_GUVEN | 0.2 | altı "anlaşılamadı" |
 

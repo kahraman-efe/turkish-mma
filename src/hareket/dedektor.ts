@@ -1,8 +1,12 @@
 // Yumruk algılama (saf mantık, telefonda çalışır). Tek bir ivme zirvesine bakmaz; bir vuruşun sayılması için:
 //   1. HAZIR: el sakin (doğrusal ivme düşük) ve telefon gard pozisyonuna yakın açıda olmalı,
 //   2. VURUŞ: ivme başlangıç eşiğini geçer, zirve yapar, sonra söner,
-//   3. Süre 50–500 ms arasında ve zirve güç eşiğinin üstünde olmalı,
+//   3. Zirve güç eşiğinin üstünde olmalı,
 //   4. BEKLEME: kısa bir süre ve yeniden sakinleşme beklenir (aynı yumruk iki kez sayılmasın).
+// Erken bildirim (varsayılan): yumruk, kolun geri çekilmesi beklenmeden ilk itme evresi biter bitmez
+// (+ kroşe dönüşü için 80 ms) bildirilir; geri çekme GERİ durumunda sessizce tüketilir.
+// Böylece yumruk ~0.5–1 sn yerine ~0.15–0.25 sn'de ekrana gider. Bedeli: telefonu sallamanın ilk
+// itmesi de bir yumruk sayılır (sürekli sallama yumruk yağdırmaz; yeni yumruk için yeniden sakinlik gerekir).
 // Çıkan "vuruş" telefonun kendi eksenlerindedir; türünü siniflandirici.ts belirler.
 
 import { DogrusalIvme, type Kalibrasyon, type Ornek } from '../sensor/kalibrasyon';
@@ -29,7 +33,12 @@ export interface DedektorAyari {
   maksSure: number;
   /** Vuruştan sonra en az bekleme (ms). */
   bekleme: number;
+  /** Yumruğu itme evresi bitince bildir (geri çekmeyi bekleme). */
+  erken: boolean;
 }
+
+/** Kroşenin yay çizmesi itme bitince de sürer: dönüş bu kadar ms daha toplanır. */
+export const DONUS_EK_SURE = 80;
 
 export const VARSAYILAN_AYAR: DedektorAyari = {
   sakin: 4,
@@ -44,13 +53,14 @@ export const VARSAYILAN_AYAR: DedektorAyari = {
   // Gerçek yumruk (it + geri çek) 0.5–0.9 sn sürer. Bundan uzun kesintisiz hareket (sallama) yumruk sayılmaz.
   maksSure: 1000,
   bekleme: 60,
+  erken: true,
 };
 
 /** Bölütlenmiş bir vuruş (telefon eksenlerinde). */
 export interface Vurus {
   /** Başlangıç zamanı (ms). */
   t: number;
-  /** Başlangıçtan sönmeye kadar süre (ms). */
+  /** Başlangıçtan bildirime kadar süre (ms): erken bildirimde itme + 80 ms, değilse sönmeye kadar. */
   sure: number;
   /** En yüksek doğrusal ivme (m/s²). */
   tepe: number;
@@ -62,7 +72,8 @@ export interface Vurus {
   guc: number;
 }
 
-export type DedektorDurumu = 'hazir-degil' | 'hazir' | 'vurus' | 'bekleme';
+/** geri: yumruk bildirildi, kolun geri çekilmesi bitene kadar bekleniyor. */
+export type DedektorDurumu = 'hazir-degil' | 'hazir' | 'vurus' | 'geri' | 'bekleme';
 
 /** Son reddedilen hareketin sebebi (ekranda "neden saymadı" göstermek için). */
 export interface Red {
@@ -93,8 +104,15 @@ export class YumrukDedektoru {
   private sonT: number | null = null;
   private beklemeBitis = 0;
   private onceki: { t: number; a: V3; r: V3 }[] = [];
-  private vurus: { t0: number; tepe: number; tepeT: number; ornekler: { t: number; a: V3; r: V3; dt: number }[]; sonGuclu: number } | null =
-    null;
+  private vurus: {
+    t0: number;
+    tepe: number;
+    tepeT: number;
+    ornekler: { t: number; a: V3; r: V3; dt: number }[];
+    sonGuclu: number;
+    /** İlk itme evresinin bittiği an (ivme zirvenin %55'inin altına indi). */
+    itmeBitis: number | null;
+  } | null = null;
 
   constructor(
     private readonly kal: Pick<Kalibrasyon, 'yukari' | 'isaret'>,
@@ -158,6 +176,7 @@ export class YumrukDedektoru {
             tepeT: o.t,
             ornekler: ilk ? [{ t: ilk.t, a: ilk.a, r: ilk.r, dt }, { t: o.t, a, r, dt }] : [{ t: o.t, a, r, dt }],
             sonGuclu: o.t,
+            itmeBitis: null,
           };
           this.durum = 'vurus';
         }
@@ -173,7 +192,15 @@ export class YumrukDedektoru {
         if (m >= this.ayar.bitis) v.sonGuclu = o.t;
         const sure = o.t - v.t0;
         const sondu = o.t - v.sonGuclu >= 40 && o.t > v.tepeT;
-        if (!sondu && sure <= this.ayar.maksSure) return null;
+        if (!sondu && sure <= this.ayar.maksSure) {
+          if (!this.ayar.erken) return null;
+          // Erken bildirim: itme evresi bitti mi? (itmeEvresi() ile aynı ölçüt)
+          if (v.itmeBitis === null && v.tepe >= this.ayar.basla * 1.5 && m < v.tepe * 0.55) v.itmeBitis = o.t;
+          if (v.itmeBitis === null || o.t - v.itmeBitis < DONUS_EK_SURE || v.tepe < this.ayar.gucEsigi) return null;
+          // Geri çekme GERİ durumunda tüketilir; vuruş verisi (sönme takibi için) tutulur.
+          this.durum = 'geri';
+          return this.vurusOlustur(v, sure);
+        }
         // Vuruş bitti
         this.vurus = null;
         this.durum = 'bekleme';
@@ -192,11 +219,30 @@ export class YumrukDedektoru {
           this.sonRed = { sebep: 'uzun', tepe, sure: Math.round(sure), t: o.t };
           return null;
         }
-        const guc = Math.max(0, Math.min(1, (v.tepe - this.ayar.gucEsigi) / (this.ayar.tamGuc - this.ayar.gucEsigi)));
-        const { itme, donus } = itmeEvresi(v.ornekler, this.ayar.basla);
-        return { t: v.t0, sure: Math.round(sure), tepe, itme, donus, guc: Math.round((0.3 + 0.7 * guc) * 100) / 100 };
+        return this.vurusOlustur(v, sure);
+      }
+
+      case 'geri': {
+        // Yumruk bildirildi; kol geri çekilip hareket sönene kadar yeni vuruş başlamaz.
+        const v = this.vurus!;
+        if (m >= this.ayar.bitis) v.sonGuclu = o.t;
+        const sondu = o.t - v.sonGuclu >= 40;
+        // Hiç sönmeyen hareket (sallama): süre dolunca bırakılır, yeni yumruk için yine sakinlik gerekir.
+        if (!sondu && o.t - v.t0 <= this.ayar.maksSure) return null;
+        this.vurus = null;
+        this.durum = 'bekleme';
+        this.beklemeBitis = o.t + this.ayar.bekleme;
+        if (!sondu) this.sakinBaslangic = null;
+        return null;
       }
     }
+  }
+
+  private vurusOlustur(v: NonNullable<YumrukDedektoru['vurus']>, sure: number): Vurus {
+    const tepe = Math.round(v.tepe * 10) / 10;
+    const guc = Math.max(0, Math.min(1, (v.tepe - this.ayar.gucEsigi) / (this.ayar.tamGuc - this.ayar.gucEsigi)));
+    const { itme, donus } = itmeEvresi(v.ornekler, this.ayar.basla);
+    return { t: v.t0, sure: Math.round(sure), tepe, itme, donus, guc: Math.round((0.3 + 0.7 * guc) * 100) / 100 };
   }
 }
 
@@ -218,7 +264,7 @@ export function itmeEvresi(ornekler: { t: number; a: V3; r: V3; dt: number }[], 
   const evre = ornekler.slice(0, Math.max(1, bitis));
   const itme = evre.reduce<V3>((s, x) => [s[0] + x.a[0], s[1] + x.a[1], s[2] + x.a[2]], [0, 0, 0]);
   // Dönüş: itme evresi + hemen ardından gelen kısa süre (kroşenin yay çizmesi itme sonunda da sürer)
-  const sonT = (ornekler[Math.min(bitis, ornekler.length - 1)]?.t ?? 0) + 80;
+  const sonT = (ornekler[Math.min(bitis, ornekler.length - 1)]?.t ?? 0) + DONUS_EK_SURE;
   const donus = ornekler
     .filter((x) => x.t <= sonT)
     .reduce<V3>((s, x) => [s[0] + (x.r[0] * x.dt) / 1000, s[1] + (x.r[1] * x.dt) / 1000, s[2] + (x.r[2] * x.dt) / 1000], [0, 0, 0]);

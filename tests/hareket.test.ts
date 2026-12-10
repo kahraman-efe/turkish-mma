@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { YumrukDedektoru, type Vurus } from '../src/hareket/dedektor';
+import { VARSAYILAN_AYAR, YumrukDedektoru, type Vurus } from '../src/hareket/dedektor';
 import { IleriOgrenici, MIN_GUVEN, siniflandir, type Eksenler } from '../src/hareket/siniflandirici';
 import { nokta } from '../src/sensor/vektor';
 import type { Hareket } from '../src/oyun/kontrol';
@@ -110,11 +110,33 @@ describe('yanlış pozitifler', () => {
     expect(vuruslar(u, d)).toHaveLength(0);
   });
 
-  it('telefonu hızlıca sallamak (2 sn) yumruk sayılmaz', () => {
+  it('telefonu hızlıca sallamak (2 sn) en fazla ilk itmeyi sayar, yumruk yağdırmaz (erken:false ile 0)', () => {
     const { u, d } = kur();
     u.sallama(2000);
     u.sakin(500);
-    expect(vuruslar(u, d)).toHaveLength(0);
+    expect(vuruslar(u, d).length).toBeLessThanOrEqual(1);
+
+    const tut = TUTUSLAR[0]!;
+    const dTam = new YumrukDedektoru({ yukari: tut.yukari, isaret: 1 }, { ...VARSAYILAN_AYAR, erken: false });
+    expect(vuruslar(u, dTam)).toHaveLength(0);
+  });
+
+  it('erken bildirim geri çekmeyi beklemez (~250 ms altında bildirir) ve aynı yumruğu iki kez saymaz', () => {
+    const { u, d } = kur();
+    const basT = u.t;
+    u.vurus('krose', 26, 260); // toplam hareket ~550 ms sürer
+    u.sakin(400);
+    let bildirimT: number | null = null;
+    let sayac = 0;
+    for (const o of u.ornekler) {
+      const v = d.ekle(o);
+      if (v) {
+        sayac++;
+        if (bildirimT === null) bildirimT = o.t - basT;
+      }
+    }
+    expect(sayac).toBe(1);
+    expect(bildirimT!).toBeLessThan(260);
   });
 
   it('telefonu cebe koymak yumruk sayılmaz', () => {

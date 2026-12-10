@@ -45,6 +45,15 @@ export interface Istatistik {
   enGuclu: number;
 }
 
+export interface BekleyenYumruk {
+  tur: YumrukTuru;
+  guc?: number;
+  /** Kalan ömür (ms). Sıfırlanınca düşer. */
+  kalan: number;
+  /** Gecikme düzeltmesi (ms). */
+  gecikme: number;
+}
+
 export interface Dovuscu {
   kose: Kose;
   ad: string;
@@ -66,6 +75,8 @@ export interface Dovuscu {
   sonDarbe: { tur: YumrukTuru; zaman: number; bloklandi: boolean } | null;
   /** Kombo tespiti için son atılan yumruklar. */
   sonYumruklar: { tur: YumrukTuru; zaman: number }[];
+  /** Toparlanma sonlarında gelen seri yumruk için kısa tampon. */
+  bekleyenYumruk: BekleyenYumruk | null;
   /** Öfke yeteneği bu maçta bildirildi mi. */
   ofkeBildirildi: boolean;
   istatistik: Istatistik;
@@ -105,6 +116,10 @@ export const STAMINA_YENILENME = 12;
 export const STAMINA_GARDDA = -1.5;
 /** Stamina bunun altındayken yumruklar zayıflar. */
 export const YORGUNLUK_ESIGI = 30;
+/** Toparlanma bitimine en fazla bu kadar (ms) kalmışsa yeni yumruk tampona alınır. */
+export const YUMRUK_TAMPON_SURESI = 180;
+/** Ağ/algılama gecikmesi için hazırlıktan düşülecek en büyük pay (oran ve üst sınır ms). */
+export const MAKS_GECIKME_TELAFISI = 140;
 /** İki dövüşçünün merkezleri arasındaki mesafe (m). İlk sürümde sabit. */
 export const DOVUS_MESAFESI = 1.05;
 
@@ -174,23 +189,39 @@ export class Dovus {
   }
 
   /**
-   * Yumruk atmayı dener. Atılabildiyse true döner.
+   * Yumruk atmayı dener. Hemen atılabildiyse ya da kısa tampona alındıysa true döner.
    * guc (0–1, telefondan): hasar çarpanı 0.6 + 0.6 × güç. Verilmezse (klavye) çarpan 1.
+   * gecikmeMs: yumruğun atılmasından ekrana ulaşmasına kadar geçen süre (hazırlıktan telafi edilir).
    */
-  yumrukAt(kose: Kose, tur: YumrukTuru, guc?: number): boolean {
+  yumrukAt(kose: Kose, tur: YumrukTuru, guc?: number, gecikmeMs = 0): boolean {
     const d = this.dovusculer[kose];
-    if (!this.dovusSuruyor || d.aksiyon || d.kacis || d.sersem > 0) return false;
+    if (!this.dovusSuruyor || d.kacis || d.sersem > 0) return false;
+    if (d.aksiyon) {
+      const kalan = (toplamSure(d.aksiyon.tur) - d.aksiyon.t) / d.karakter.hiz;
+      if (d.aksiyon.sonuclandi && kalan <= YUMRUK_TAMPON_SURESI) {
+        d.bekleyenYumruk = { tur, guc, kalan: kalan + 60, gecikme: Math.max(0, gecikmeMs) };
+        return true;
+      }
+      return false;
+    }
+    this.yumrukBaslat(d, tur, guc, gecikmeMs);
+    return true;
+  }
+
+  private yumrukBaslat(d: Dovuscu, tur: YumrukTuru, guc?: number, gecikmeMs = 0): void {
+    const y = YUMRUKLAR[tur];
     const gucCarpani = guc === undefined ? 1 : 0.6 + 0.6 * Math.max(0, Math.min(1, guc));
     const carpan = gucCarpani * yorgunlukCarpani(d.stamina);
-    d.stamina = Math.max(0, d.stamina - YUMRUKLAR[tur].stamina);
+    d.stamina = Math.max(0, d.stamina - y.stamina);
     d.sonYumruklar.push({ tur, zaman: this.zaman });
     if (d.sonYumruklar.length > 4) d.sonYumruklar.shift();
     const kombo = komboBul(d.sonYumruklar) ?? undefined;
-    d.aksiyon = { tur, t: 0, sonuclandi: false, carpan, kombo };
+    const telafi = Math.min(MAKS_GECIKME_TELAFISI, y.hazirlik * 0.7, Math.max(0, gecikmeMs));
+    d.aksiyon = { tur, t: telafi, sonuclandi: false, carpan, kombo };
+    d.bekleyenYumruk = null;
     d.gard = false; // yumruk atarken gard düşer
     d.istatistik.atilan++;
-    this.yay({ tip: 'yumruk', kose, tur });
-    return true;
+    this.yay({ tip: 'yumruk', kose: d.kose, tur });
   }
 
   /** Gard açar ya da kapatır. Yumruk ya da kaçış sırasında gard alınamaz. */
@@ -221,6 +252,10 @@ export class Dovus {
     for (const d of this.dovusculer) {
       if (d.sersem > 0) d.sersem = Math.max(0, d.sersem - dt);
       if (d.kacisBekleme > 0) d.kacisBekleme = Math.max(0, d.kacisBekleme - dt);
+      if (d.bekleyenYumruk) {
+        d.bekleyenYumruk.kalan -= dt;
+        if (d.bekleyenYumruk.kalan <= 0) d.bekleyenYumruk = null;
+      }
       if (d.aksiyon) d.aksiyon.t += dt * d.karakter.hiz; // hızlı karakterin yumruğu daha çabuk ilerler
       if (d.kacis) {
         d.kacis.t += dt;
@@ -261,11 +296,14 @@ export class Dovus {
       if (a.t >= YUMRUKLAR[a.tur].hazirlik) this.sonuclandir(d, a);
       if (this.bitti) return;
     }
-    // Biten yumruklar temizlenir, istenen gard geri gelir (bu tam blok sayılmaz).
+    // Biten yumruklar temizlenir; tamponda seri yumruk varsa hemen başlar, yoksa istenen gard geri gelir.
     for (const d of this.dovusculer) {
       if (d.aksiyon && d.aksiyon.t >= toplamSure(d.aksiyon.tur)) {
         d.aksiyon = null;
-        if (d.gardIstegi) {
+        if (d.bekleyenYumruk && d.sersem <= 0 && !d.kacis) {
+          const b = d.bekleyenYumruk;
+          this.yumrukBaslat(d, b.tur, b.guc, b.gecikme);
+        } else if (d.gardIstegi) {
           d.gard = true;
           d.gardZamani = -Infinity;
         }
@@ -284,6 +322,7 @@ export class Dovus {
       d.gard = false;
       d.sersem = 0;
       d.sonYumruklar = [];
+      d.bekleyenYumruk = null;
     }
     this.yay({ tip: 'raundBitti', raund: this.raund });
     if (this.raund >= this.ayar.raundSayisi) {
@@ -350,6 +389,7 @@ export class Dovus {
         saldiran.istatistik.bloklanan++;
         saldiran.sersem = TAM_BLOK_SERSEMLETME * saldiran.karakter.sersemlenme;
         saldiran.sonYumruklar = [];
+        saldiran.bekleyenYumruk = null;
         this.yay({ tip: 'tamBlok', savunan: savunan.kose, tur: a.tur });
         return;
       }
@@ -365,6 +405,7 @@ export class Dovus {
       savunan.sersem = y.sersemletme * savunan.karakter.sersemlenme;
       savunan.sonDarbe = { tur: a.tur, zaman: this.zaman, bloklandi: false };
       savunan.sonYumruklar = [];
+      savunan.bekleyenYumruk = null;
       // Hazırlık aşamasındaki yumruk darbe yiyince iptal olur (kontra).
       if (savunan.aksiyon && !savunan.aksiyon.sonuclandi) savunan.aksiyon = null;
       const ist = saldiran.istatistik;
@@ -404,6 +445,7 @@ function yeniDovuscu(kose: Kose, ad: string, karakter: Karakter): Dovuscu {
     sersem: 0,
     sonDarbe: null,
     sonYumruklar: [],
+    bekleyenYumruk: null,
     ofkeBildirildi: false,
     istatistik: { atilan: 0, isabet: 0, bloklanan: 0, kacilan: 0, hasar: 0, kombo: 0, tamBlok: 0, kacis: 0, enGuclu: 0 },
   };

@@ -8,7 +8,7 @@ export type { Hareket };
 
 export type TelefondanMesaj =
   | { t: 'merhaba'; cid: string; ad: string }
-  | { t: 'yumruk'; hareket: Hareket; sol: boolean; guc?: number; guven?: number }
+  | { t: 'yumruk'; hareket: Hareket; sol: boolean; guc?: number; guven?: number; yas?: number }
   | { t: 'gard'; acik: boolean }
   | { t: 'kac'; yon: 'sol' | 'sag' }
   | { t: 'karakter'; id: KarakterId }
@@ -47,7 +47,8 @@ export function telefonMesajiMi(x: unknown): x is TelefondanMesaj {
       return (
         (m.hareket === 'duz' || m.hareket === 'krose' || m.hareket === 'aparkat') &&
         typeof m.sol === 'boolean' &&
-        (m.guc === undefined || (typeof m.guc === 'number' && m.guc >= 0 && m.guc <= 1))
+        (m.guc === undefined || (typeof m.guc === 'number' && m.guc >= 0 && m.guc <= 1)) &&
+        (m.yas === undefined || (typeof m.yas === 'number' && m.yas >= 0 && m.yas <= 2000))
       );
     case 'gard':
       return typeof m.acik === 'boolean';

@@ -3,10 +3,11 @@
 //   - p2p:  PeerJS (WebRTC) ile doğrudan bağlantı. Aynı Wi-Fi'da en düşük gecikme.
 //   - mqtt: Halka açık MQTT sunucuları üzerinden aktarma. P2P'yi engelleyen ağlarda yedek.
 // Test için ?yerel=1: aynı tarayıcıdaki sekmeler arasında BroadcastChannel (internet gerekmez).
-// Her mesaj { c: telefonKimligi, m: mesaj } zarfıyla taşınır.
+// Her mesaj { c: telefonKimligi, k?: oturumAnahtari, m: mesaj } zarfıyla taşınır.
+// PeerJS ve MQTT dinamik import() ile yüklenir: başlangıç paketini şişirmez ve kumandada P2P hemen açılırsa MQTT indirilmez.
 
-import Peer, { type DataConnection } from 'peerjs';
-import mqtt, { type MqttClient } from 'mqtt';
+import type { DataConnection } from 'peerjs';
+import type { MqttClient } from 'mqtt';
 
 export type Yol = 'p2p' | 'mqtt' | 'yerel';
 
@@ -21,22 +22,36 @@ export const MQTT_SUNUCULARI = [
 
 interface Zarf {
   c: string;
+  /** Gizli oturum anahtarı (telefondan ekrana gider; ekran yanıtlarına koymaz). */
+  k?: string;
   m: unknown;
 }
 
 function zarfMi(x: unknown): x is Zarf {
-  return !!x && typeof x === 'object' && typeof (x as Zarf).c === 'string' && 'm' in (x as Zarf);
+  return (
+    !!x &&
+    typeof x === 'object' &&
+    typeof (x as Zarf).c === 'string' &&
+    ((x as Zarf).k === undefined || typeof (x as Zarf).k === 'string') &&
+    'm' in (x as Zarf)
+  );
 }
 
 function rastgeleKimlik(): string {
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  try {
+    const dizi = new Uint8Array(9);
+    crypto.getRandomValues(dizi);
+    return Array.from(dizi, (b) => b.toString(36)).join('').slice(0, 12);
+  } catch {
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
 }
 
 // ---------------------------------------------------------------- Ekran tarafı
 
 export interface EkranOlaylari {
   /** Bir telefondan mesaj geldi. */
-  mesaj(cid: string, m: unknown, yol: Yol): void;
+  mesaj(cid: string, m: unknown, yol: Yol, anahtar?: string): void;
   /** Bağlantı yollarının durumu değişti (lobide gösterilir). */
   durum?(yollar: Partial<Record<Yol, 'bekliyor' | 'hazir' | 'hata'>>): void;
   /** Oda kodu başka bir ekran tarafından kullanılıyor. */
@@ -55,11 +70,12 @@ export function ekranBaslat(kod: string, olaylar: EkranOlaylari, secenek: { yere
   const mqttYolu = new Map<string, MqttClient>();
   const kapaticilar: (() => void)[] = [];
 
+  let kapandi = false;
   const al = (veri: unknown, yol: Yol, kaynak?: DataConnection | MqttClient) => {
     if (!zarfMi(veri)) return;
     if (yol === 'p2p' && kaynak) p2pBaglantilari.set(veri.c, kaynak as DataConnection);
     if (yol === 'mqtt' && kaynak) mqttYolu.set(veri.c, kaynak as MqttClient);
-    olaylar.mesaj(veri.c, veri.m, yol);
+    olaylar.mesaj(veri.c, veri.m, yol, veri.k);
   };
 
   if (secenek.yerel) {
@@ -78,67 +94,80 @@ export function ekranBaslat(kod: string, olaylar: EkranOlaylari, secenek: { yere
 
   // P2P (PeerJS)
   yollar.p2p = 'bekliyor';
-  let peer: Peer | null = null;
-  const peerAc = () => {
-    peer = new Peer(PEER_ONEK + kod, { debug: 0 });
-    peer.on('open', () => {
-      yollar.p2p = 'hazir';
-      durumBildir();
-    });
-    peer.on('connection', (conn) => {
-      conn.on('data', (d) => al(d, 'p2p', conn));
-      conn.on('close', () => {
-        for (const [cid, c] of p2pBaglantilari) if (c === conn) p2pBaglantilari.delete(cid);
+  let peer: import('peerjs').default | null = null;
+  void import('peerjs')
+    .then(({ default: Peer }) => {
+      if (kapandi) return;
+      peer = new Peer(PEER_ONEK + kod, { debug: 0 });
+      peer.on('open', () => {
+        yollar.p2p = 'hazir';
+        durumBildir();
       });
-    });
-    peer.on('disconnected', () => {
-      if (peer && !peer.destroyed) peer.reconnect();
-    });
-    peer.on('error', (err) => {
-      if (err.type === 'unavailable-id') {
-        olaylar.kodAlinmis?.();
-        return;
-      }
-      if (err.type === 'peer-unavailable') return; // bir telefon gitti, önemsiz
+      peer.on('connection', (conn) => {
+        conn.on('data', (d) => al(d, 'p2p', conn));
+        conn.on('close', () => {
+          for (const [cid, c] of p2pBaglantilari) if (c === conn) p2pBaglantilari.delete(cid);
+        });
+      });
+      peer.on('disconnected', () => {
+        if (peer && !peer.destroyed) peer.reconnect();
+      });
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          olaylar.kodAlinmis?.();
+          return;
+        }
+        if (err.type === 'peer-unavailable') return; // bir telefon gitti, önemsiz
+        yollar.p2p = 'hata';
+        durumBildir();
+      });
+    })
+    .catch(() => {
       yollar.p2p = 'hata';
       durumBildir();
     });
-  };
-  peerAc();
   kapaticilar.push(() => peer?.destroy());
 
   // MQTT: tüm sunuculara bağlanılır, telefon hangisini bulursa onu kullanır.
   yollar.mqtt = 'bekliyor';
   let hazirSayisi = 0;
-  for (const url of MQTT_SUNUCULARI) {
-    const istemci = mqtt.connect(url, {
-      clientId: 'tmma-e-' + rastgeleKimlik(),
-      keepalive: 30,
-      reconnectPeriod: 4000,
-      connectTimeout: 8000,
-      clean: true,
-    });
-    istemci.on('connect', () => {
-      istemci.subscribe(KONU_ONEK + kod + '/e', { qos: 0 });
-      hazirSayisi++;
-      yollar.mqtt = 'hazir';
+  void import('mqtt')
+    .then(({ default: mqtt }) => {
+      if (kapandi) return;
+      for (const url of MQTT_SUNUCULARI) {
+        const istemci = mqtt.connect(url, {
+          clientId: 'tmma-e-' + rastgeleKimlik(),
+          keepalive: 30,
+          reconnectPeriod: 4000,
+          connectTimeout: 8000,
+          clean: true,
+        });
+        istemci.on('connect', () => {
+          istemci.subscribe(KONU_ONEK + kod + '/e', { qos: 0 });
+          hazirSayisi++;
+          yollar.mqtt = 'hazir';
+          durumBildir();
+        });
+        istemci.on('message', (_konu, yuk) => {
+          try {
+            al(JSON.parse(yuk.toString()), 'mqtt', istemci);
+          } catch {
+            /* bozuk mesaj */
+          }
+        });
+        istemci.on('error', () => {
+          if (hazirSayisi === 0) {
+            yollar.mqtt = 'hata';
+            durumBildir();
+          }
+        });
+        kapaticilar.push(() => istemci.end(true));
+      }
+    })
+    .catch(() => {
+      yollar.mqtt = 'hata';
       durumBildir();
     });
-    istemci.on('message', (_konu, yuk) => {
-      try {
-        al(JSON.parse(yuk.toString()), 'mqtt', istemci);
-      } catch {
-        /* bozuk mesaj */
-      }
-    });
-    istemci.on('error', () => {
-      if (hazirSayisi === 0) {
-        yollar.mqtt = 'hata';
-        durumBildir();
-      }
-    });
-    kapaticilar.push(() => istemci.end(true));
-  }
   durumBildir();
 
   return {
@@ -153,6 +182,7 @@ export function ekranBaslat(kod: string, olaylar: EkranOlaylari, secenek: { yere
       if (ist && ist.connected) ist.publish(KONU_ONEK + kod + '/t/' + cid, JSON.stringify(zarf), { qos: 0 });
     },
     kapat() {
+      kapandi = true;
       for (const k of kapaticilar) k();
     },
   };
@@ -180,10 +210,11 @@ export function kumandaBaglan(
   kod: string,
   cid: string,
   olaylar: KumandaOlaylari,
-  secenek: { yerel?: boolean; sadece?: 'p2p' | 'mqtt' } = {},
+  secenek: { yerel?: boolean; sadece?: 'p2p' | 'mqtt'; anahtar?: string } = {},
 ): KumandaBaglantisi {
   let aktif: Yol | null = null;
   let kapandi = false;
+  const anahtar = secenek.anahtar;
   const kapaticilar: (() => void)[] = [];
 
   if (secenek.yerel) {
@@ -195,7 +226,7 @@ export function kumandaBaglan(
     aktif = 'yerel';
     queueMicrotask(() => olaylar.yolAcildi('yerel'));
     return {
-      gonder: (m) => kanal.postMessage({ yon: 'e', c: cid, m }),
+      gonder: (m) => kanal.postMessage({ yon: 'e', c: cid, k: anahtar, m }),
       yol: () => aktif,
       sunucu: () => '',
       kapat: () => kanal.close(),
@@ -219,25 +250,28 @@ export function kumandaBaglan(
   };
 
   // P2P: bağlanamazsa birkaç saniyede bir yeniden dener.
-  let peer: Peer | null = null;
+  let peer: import('peerjs').default | null = null;
   let p2pZamanlayici = 0;
   const p2pDene = () => {
     if (kapandi) return;
     window.clearTimeout(p2pZamanlayici);
-    if (!peer || peer.destroyed) {
-      peer = new Peer({ debug: 0 });
-      peer.on('open', () => p2pBaglan());
-      peer.on('error', (err) => {
-        if (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error') {
-          p2pZamanlayici = window.setTimeout(p2pDene, 4000);
-        }
-      });
-      peer.on('disconnected', () => {
-        if (peer && !peer.destroyed) peer.reconnect();
-      });
-    } else if (peer.open) {
-      p2pBaglan();
-    }
+    void import('peerjs').then(({ default: Peer }) => {
+      if (kapandi) return;
+      if (!peer || peer.destroyed) {
+        peer = new Peer({ debug: 0 });
+        peer.on('open', () => p2pBaglan());
+        peer.on('error', (err) => {
+          if (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error') {
+            p2pZamanlayici = window.setTimeout(p2pDene, 4000);
+          }
+        });
+        peer.on('disconnected', () => {
+          if (peer && !peer.destroyed) peer.reconnect();
+        });
+      } else if (peer.open) {
+        p2pBaglan();
+      }
+    });
   };
   const p2pBaglan = () => {
     if (!peer || kapandi) return;
@@ -266,65 +300,73 @@ export function kumandaBaglan(
     peer?.destroy();
   });
 
-  // MQTT: tüm sunuculara aynı anda bağlanmayı dener, ilk bağlanan (genelde en yakın olan) kazanır,
-  // diğerleri kapatılır. Kazanan koparsa yarış yeniden başlar.
+  // MQTT: P2P kısa sürede açılmazsa (ya da sadece=mqtt ise) tüm sunuculara aynı anda bağlanmayı dener.
+  // Böylece hızlı P2P ağlarında büyük MQTT paketi hiç indirilmez.
   let mqttSunucu = '';
+  let mqttBaslatici = 0;
   const mqttDene = () => {
-    if (kapandi) return;
-    let kazanildi = false;
-    const adaylar: MqttClient[] = [];
-    for (const url of MQTT_SUNUCULARI) {
-      const ist = mqtt.connect(url, {
-        clientId: 'tmma-t-' + rastgeleKimlik(),
-        keepalive: 30,
-        reconnectPeriod: 0,
-        connectTimeout: 8000,
-        clean: true,
-      });
-      adaylar.push(ist);
-      kapaticilar.push(() => ist.end(true));
-      ist.on('connect', () => {
-        if (kazanildi || kapandi) {
-          ist.end(true);
-          return;
-        }
-        kazanildi = true;
-        mqttIstemci = ist;
-        mqttSunucu = url;
-        for (const diger of adaylar) if (diger !== ist) diger.end(true);
-        ist.subscribe(KONU_ONEK + kod + '/t/' + cid, { qos: 0 });
-        yolGuncelle();
-      });
-      ist.on('message', (_k, yuk) => {
-        try {
-          al(JSON.parse(yuk.toString()));
-        } catch {
-          /* bozuk mesaj */
-        }
-      });
-      const bitti = () => {
-        if (mqttIstemci === ist) {
-          mqttIstemci = null;
+    if (kapandi || (conn && conn.open && secenek.sadece !== 'mqtt')) return;
+    void import('mqtt').then(({ default: mqtt }) => {
+      if (kapandi || (conn && conn.open && secenek.sadece !== 'mqtt')) return;
+      let kazanildi = false;
+      const adaylar: MqttClient[] = [];
+      for (const url of MQTT_SUNUCULARI) {
+        const ist = mqtt.connect(url, {
+          clientId: 'tmma-t-' + rastgeleKimlik(),
+          keepalive: 30,
+          reconnectPeriod: 0,
+          connectTimeout: 8000,
+          clean: true,
+        });
+        adaylar.push(ist);
+        kapaticilar.push(() => ist.end(true));
+        ist.on('connect', () => {
+          if (kazanildi || kapandi) {
+            ist.end(true);
+            return;
+          }
+          kazanildi = true;
+          mqttIstemci = ist;
+          mqttSunucu = url;
+          for (const diger of adaylar) if (diger !== ist) diger.end(true);
+          ist.subscribe(KONU_ONEK + kod + '/t/' + cid, { qos: 0 });
           yolGuncelle();
-          window.setTimeout(mqttDene, 1500);
-        }
-      };
-      ist.on('close', bitti);
-      ist.on('error', () => ist.end(true));
-    }
-    // Hiçbiri bağlanamazsa bir süre sonra yeniden dene.
-    window.setTimeout(() => {
-      if (!kazanildi && !kapandi) {
-        for (const a of adaylar) a.end(true);
-        mqttDene();
+        });
+        ist.on('message', (_k, yuk) => {
+          try {
+            al(JSON.parse(yuk.toString()));
+          } catch {
+            /* bozuk mesaj */
+          }
+        });
+        const bitti = () => {
+          if (mqttIstemci === ist) {
+            mqttIstemci = null;
+            yolGuncelle();
+            window.setTimeout(mqttDene, 1500);
+          }
+        };
+        ist.on('close', bitti);
+        ist.on('error', () => ist.end(true));
       }
-    }, 10000);
+      // Hiçbiri bağlanamazsa bir süre sonra yeniden dene.
+      window.setTimeout(() => {
+        if (!kazanildi && !kapandi) {
+          for (const a of adaylar) a.end(true);
+          mqttDene();
+        }
+      }, 10000);
+    });
   };
-  if (secenek.sadece !== 'p2p') mqttDene();
+  if (secenek.sadece === 'mqtt') mqttDene();
+  else if (secenek.sadece !== 'p2p') {
+    mqttBaslatici = window.setTimeout(mqttDene, 1200);
+    kapaticilar.push(() => window.clearTimeout(mqttBaslatici));
+  }
 
   return {
     gonder(m) {
-      const zarf: Zarf = { c: cid, m };
+      const zarf: Zarf = anahtar ? { c: cid, k: anahtar, m } : { c: cid, m };
       if (conn && conn.open) conn.send(zarf);
       else if (mqttIstemci && mqttIstemci.connected)
         mqttIstemci.publish(KONU_ONEK + kod + '/e', JSON.stringify(zarf), { qos: 0 });

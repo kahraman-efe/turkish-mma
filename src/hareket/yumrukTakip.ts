@@ -81,6 +81,7 @@ export class YumrukTakip {
       this.kacisHazir &&
       Math.abs(aci) >= KACIS_ACISI &&
       this.dedektor.durum !== 'vurus' &&
+      this.dedektor.durum !== 'geri' &&
       this.dedektor.ivme < 6 &&
       t - this.sonVurus > YUMRUK_SONRASI;
     if (!uygun) {

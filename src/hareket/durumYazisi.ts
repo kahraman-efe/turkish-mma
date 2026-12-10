@@ -17,6 +17,8 @@ export function durumYazisi(d: YumrukDedektoru, simdi: number = performance.now(
       return { metin: 'Hazır, vur!', tur: 'iyi' };
     case 'vurus':
       return { metin: 'Vuruş…', tur: 'iyi' };
+    case 'geri':
+      return { metin: 'Gard pozisyonuna dön…', tur: 'iyi' };
     default:
       if (d.aci > 65) return { metin: `Telefon gard açısından ${Math.round(d.aci)}° uzak — gard pozisyonuna dön`, tur: 'uyari' };
       if (d.ivme >= 4 || d.donusHizi >= 100) return { metin: 'Bir an sabit dur (gard pozisyonu)', tur: 'uyari' };

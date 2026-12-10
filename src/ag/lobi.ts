@@ -6,6 +6,8 @@ import type { KarakterId } from '../oyun/karakterler';
 export interface Uye {
   cid: string;
   ad: string;
+  /** İlk katılımda kilitlenen gizli oturum anahtarı (açık MQTT kanalında cid taklidini önler). */
+  anahtar: string;
   kose: Kose | null; // null = izleyici (iki köşe doluysa)
   bagli: boolean;
   /** Ölçülen gidiş-dönüş süresi (ms). */
@@ -19,10 +21,12 @@ export interface Uye {
 export class Lobi {
   readonly uyeler = new Map<string, Uye>();
 
-  /** Bir telefon katılır ya da yeniden bağlanır. Aynı cid köşesini korur. */
-  katil(cid: string, ad: string, yol: string, simdi: number): Uye {
+  /** Bir telefon katılır ya da yeniden bağlanır. Aynı cid ve geçerli anahtar köşesini korur; yanlış anahtar reddedilir (null). */
+  katil(cid: string, ad: string, yol: string, simdi: number, anahtar = ''): Uye | null {
     let u = this.uyeler.get(cid);
     if (u) {
+      if (u.anahtar && u.anahtar !== anahtar) return null;
+      if (!u.anahtar && anahtar) u.anahtar = anahtar;
       u.ad = ad;
       u.bagli = true;
       u.yol = yol;
@@ -30,9 +34,16 @@ export class Lobi {
       if (u.kose === null) u.kose = this.bosKose();
       return u;
     }
-    u = { cid, ad, kose: this.bosKose(), bagli: true, rtt: null, yol, sonSes: simdi, sensor: null, karakter: 'pehlivan' };
+    u = { cid, ad, anahtar, kose: this.bosKose(), bagli: true, rtt: null, yol, sonSes: simdi, sensor: null, karakter: 'pehlivan' };
     this.uyeler.set(cid, u);
     return u;
+  }
+
+  /** Üyenin oturum anahtarını doğrular. */
+  anahtarGecerliMi(cid: string, anahtar = ''): boolean {
+    const u = this.uyeler.get(cid);
+    if (!u) return false;
+    return !u.anahtar || u.anahtar === anahtar;
   }
 
   /** Bağlantı koptu: köşe korunur (yeniden bağlanabilsin diye), ama bağlı değil sayılır. */
